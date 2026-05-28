@@ -1,0 +1,47 @@
+# Java / Spring Boot
+warehouse/target/
+warehouse/build/
+warehouse/.mvn/wrapper/maven-wrapper.jar
+!warehouse/**/src/main/**/target/
+!warehouse/**/src/test/**/target/
+
+# Angular / Node
+warehouseui/node_modules/
+warehouseui/dist/
+warehouseui/tmp/
+warehouseui/out-tsc/
+warehouseui/bazel-out/
+warehouseui/.angular/cache/
+warehouseui/coverage/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# IDEs
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+
+# Eclipse / STS
+.apt_generated/
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache/
+
+# NetBeans
+nbproject/private/
+nbbuild/
+nbdist/
+.nb-gradle/
+
+# OS
+.DS_Store
+Thumbs.db
+
