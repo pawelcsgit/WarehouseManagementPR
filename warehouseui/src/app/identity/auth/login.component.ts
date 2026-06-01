@@ -3,8 +3,8 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { AuthApiService } from '../services/api';
-import { AuthSessionService } from '../core/auth/auth-session.service';
+import { AuthApiService } from '../../services/api';
+import { AuthSessionService } from './auth-session.service';
 
 @Component({
   selector: 'app-login',
@@ -118,7 +118,7 @@ export class LoginComponent {
     this.authApi.login(this.form.getRawValue()).subscribe({
       next: (response) => {
         this.authSession.setSession(response);
-        this.router.navigateByUrl('/dashboard');
+        this.router.navigateByUrl(this.authSession.homePath());
       },
       error: (err) => {
         const message = err?.error?.message ?? 'Logowanie nieudane';

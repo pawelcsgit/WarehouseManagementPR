@@ -36,6 +36,23 @@ export class AuthSessionService {
     return this.roles.includes(role);
   }
 
+  hasAnyRole(roles: string[]): boolean {
+    return roles.length === 0 || roles.some((role) => this.hasRole(role));
+  }
+
+  homePath(): string {
+    if (this.hasRole('VIEWER') && !this.hasAnyRole(['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST', 'WAREHOUSE_WORKER'])) {
+      return '/shop';
+    }
+    if (this.hasRole('WAREHOUSE_SPECIALIST') && !this.hasAnyRole(['ADMIN', 'WAREHOUSE_MANAGER'])) {
+      return '/dashboard';
+    }
+    if (this.hasRole('WAREHOUSE_WORKER') && !this.hasAnyRole(['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST'])) {
+      return '/operator';
+    }
+    return '/dashboard';
+  }
+
   setSession(response: AuthResponseDto): void {
     const next: SessionState = {
       token: response.token,

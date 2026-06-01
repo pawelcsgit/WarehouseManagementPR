@@ -59,7 +59,7 @@ import { StockApiService } from '../../services/api';
                   <td class="mono">{{ movement.productId }}</td>
                   <td class="mono">{{ movement.stockEntryId }}</td>
                   <td class="mono">{{ movement.quantity }}</td>
-                  <td>{{ movement.reason }}</td>
+                  <td>{{ reasonLabel(movement) }}</td>
                   <td class="mono dim">{{ movement.operationId }}</td>
                 </tr>
               }
@@ -120,6 +120,14 @@ export class MovementsViewComponent implements OnInit {
   nextPage(): void {
     this.page++;
     this.load();
+  }
+
+  reasonLabel(movement: StockMovementResponseDto): string {
+    const reason = movement.reason?.trim();
+    if (reason) {
+      return reason;
+    }
+    return movement.movementType === 'OUT' ? 'ISSUE' : '-';
   }
 
   private load(): void {

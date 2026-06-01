@@ -10,6 +10,7 @@ import com.project.warehouse.stock.domain.StockEntry;
 import com.project.warehouse.alert.infrastructure.AlertRepository;
 import com.project.warehouse.alert.infrastructure.ExpiryScanHistoryRepository;
 import com.project.warehouse.catalog.product.infrastructure.ProductRepository;
+import com.project.warehouse.disposal.application.DisposalService;
 import com.project.warehouse.stock.infrastructure.StockEntryRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -38,6 +39,7 @@ public class ExpiryService {
     private final BlockingQueue<Alert> alertQueue;
     private final Set<String> alertInFlightKeys;
     private final TimeService timeService;
+    private final DisposalService disposalService;
 
     public ExpiryService(StockEntryRepository stockEntryRepository,
                          ProductRepository productRepository,
@@ -45,7 +47,8 @@ public class ExpiryService {
                          ExpiryScanHistoryRepository expiryScanHistoryRepository,
                          BlockingQueue<Alert> alertQueue,
                          Set<String> alertInFlightKeys,
-                         TimeService timeService) {
+                         TimeService timeService,
+                         DisposalService disposalService) {
         this.stockEntryRepository = stockEntryRepository;
         this.productRepository = productRepository;
         this.alertRepository = alertRepository;
@@ -53,6 +56,7 @@ public class ExpiryService {
         this.alertQueue = alertQueue;
         this.alertInFlightKeys = alertInFlightKeys;
         this.timeService = timeService;
+        this.disposalService = disposalService;
     }
 
     @Transactional
@@ -95,8 +99,9 @@ public class ExpiryService {
         }
 
         queued += enqueueLowStockAlerts(allEntries);
+        int pendingDisposals = disposalService.createPendingForExpiredEntries(triggerSource + "_EXPIRY");
 
-        log.info("ExpiryService: queued {} alerts (warnDays={})", queued, safeWarnDays);
+        log.info("ExpiryService: queued {} alerts and created {} pending disposals (warnDays={})", queued, pendingDisposals, safeWarnDays);
         saveScanHistory(triggerSource, safeWarnDays, queued);
         return queued;
     }

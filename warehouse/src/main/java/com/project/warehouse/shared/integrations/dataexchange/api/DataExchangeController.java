@@ -14,7 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.charset.StandardCharsets;
+import com.project.warehouse.shared.security.SecurityExpressions;
+import org.springframework.security.access.prepost.PreAuthorize;
 
+@PreAuthorize(SecurityExpressions.MANAGER)
 @RestController
 @RequestMapping("/api/data")
 public class DataExchangeController {

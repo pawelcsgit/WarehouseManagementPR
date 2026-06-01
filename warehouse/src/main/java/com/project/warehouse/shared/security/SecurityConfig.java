@@ -21,12 +21,14 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
 import java.util.List;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 
 @Configuration
+@EnableMethodSecurity
 public class SecurityConfig {
 
     private static final String[] AUTHENTICATED_ROLES = {
-            "ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_WORKER", "VIEWER"
+            "ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "VIEWER"
     };
 
     private final AppUserDetailsService userDetailsService;

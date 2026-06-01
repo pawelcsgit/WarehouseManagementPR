@@ -60,7 +60,7 @@ export class PickTasksViewComponent implements OnInit {
   readonly tasks = signal<PickTaskResponseDto[]>([]);
   readonly error = signal<string | null>(null);
   readonly statuses: PickTaskStatus[] = ['OPEN', 'IN_PROGRESS', 'PICKED', 'SHORT_PICKED', 'CANCELLED'];
-  statusFilter: PickTaskStatus | '' = 'OPEN';
+  statusFilter: PickTaskStatus | '' = '';
   orderIdFilter: number | null = null;
   pickedQuantities: Record<number, number | null> = {};
   sourceCodes: Record<number, string> = {};

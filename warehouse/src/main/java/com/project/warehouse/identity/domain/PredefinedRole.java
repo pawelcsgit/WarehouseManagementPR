@@ -6,6 +6,7 @@ import java.util.List;
 public enum PredefinedRole {
     ADMIN,
     WAREHOUSE_MANAGER,
+    WAREHOUSE_SPECIALIST,
     WAREHOUSE_WORKER,
     VIEWER;
 

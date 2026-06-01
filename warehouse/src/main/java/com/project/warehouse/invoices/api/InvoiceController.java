@@ -22,7 +22,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import com.project.warehouse.shared.security.SecurityExpressions;
+import org.springframework.security.access.prepost.PreAuthorize;
 
+@PreAuthorize(SecurityExpressions.MANAGER)
 @RestController
 @RequestMapping("/api/invoices")
 public class InvoiceController {

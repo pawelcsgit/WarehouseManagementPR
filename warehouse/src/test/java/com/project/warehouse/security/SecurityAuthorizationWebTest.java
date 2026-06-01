@@ -77,9 +77,9 @@ class SecurityAuthorizationWebTest {
                                     "/api/auth/refresh",
                                     "/api/auth/logout"
                             ).permitAll()
-                            .requestMatchers(HttpMethod.GET, "/api/auth/me").hasAnyRole("ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_WORKER", "VIEWER")
+                            .requestMatchers(HttpMethod.GET, "/api/auth/me").hasAnyRole("ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "VIEWER")
                             .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                            .anyRequest().hasAnyRole("ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_WORKER", "VIEWER")
+                            .anyRequest().hasAnyRole("ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "VIEWER")
                     );
             return http.build();
         }
@@ -151,7 +151,7 @@ class SecurityAuthorizationWebTest {
 
 
     @ParameterizedTest
-    @ValueSource(strings = {"ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_WORKER", "VIEWER"})
+    @ValueSource(strings = {"ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "VIEWER"})
     void me_shouldReturnAuthenticatedUserRoleForEachPredefinedRole(String role) throws Exception {
         when(authService.me(any())).thenReturn(new CurrentUserResponse("user-" + role.toLowerCase(), Set.of(role)));
 
@@ -163,7 +163,7 @@ class SecurityAuthorizationWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_WORKER", "VIEWER"})
+    @ValueSource(strings = {"ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "VIEWER"})
     void categories_shouldAllowEveryPredefinedRole(String role) throws Exception {
         when(categoryService.getAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
                 new CategoryResponse(1L, "Nabial", "NAB", LocalDateTime.of(2026, 5, 12, 10, 0))

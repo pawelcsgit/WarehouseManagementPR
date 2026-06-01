@@ -10,7 +10,7 @@ import {
   UserResponseDto
 } from '../../models/dto';
 import { API_BASE_URL } from '../../core/config/api-base-url.token';
-import { buildHttpParams } from './http-params.util';
+import { buildHttpParams } from '../../services/api/http-params.util';
 
 @Injectable({ providedIn: 'root' })
 export class UserApiService {

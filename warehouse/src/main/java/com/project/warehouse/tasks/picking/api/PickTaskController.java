@@ -11,7 +11,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
+import com.project.warehouse.shared.security.SecurityExpressions;
+import org.springframework.security.access.prepost.PreAuthorize;
 
+@PreAuthorize(SecurityExpressions.OPERATOR)
 @RestController
 @RequestMapping("/api/pick-tasks")
 public class PickTaskController {

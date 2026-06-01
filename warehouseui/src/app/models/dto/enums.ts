@@ -27,3 +27,7 @@ export type WarehouseLocationType = 'RECEIVING' | 'PICKING' | 'BULK' | 'PACKING'
 export type PutawayTaskStatus = 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
 export type PickTaskStatus = 'OPEN' | 'IN_PROGRESS' | 'PICKED' | 'SHORT_PICKED' | 'CANCELLED';
+
+export type DisposalStatus = 'PENDING' | 'EXECUTED' | 'CANCELLED';
+
+export type DisposalReason = 'EXPIRED' | 'DAMAGED' | 'QUALITY_REJECTED' | 'INVENTORY_LOSS' | 'OTHER';

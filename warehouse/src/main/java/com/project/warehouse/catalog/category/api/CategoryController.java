@@ -11,6 +11,8 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.project.warehouse.shared.security.SecurityExpressions;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/categories")
@@ -23,16 +25,19 @@ public class CategoryController {
     }
 
     @GetMapping
+    @PreAuthorize(SecurityExpressions.AUTHENTICATED)
     public Page<CategoryResponse> getAll(@ParameterObject @PageableDefault(size = 10, sort = "name") Pageable pageable) {
         return categoryService.getAll(pageable);
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize(SecurityExpressions.AUTHENTICATED)
     public CategoryResponse getById(@PathVariable Long id) {
         return categoryService.getById(id);
     }
 
     @PostMapping
+    @PreAuthorize(SecurityExpressions.MANAGER)
     public ResponseEntity<CategoryResponse> create(@Valid @RequestBody CreateCategoryRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.create(request));
     }

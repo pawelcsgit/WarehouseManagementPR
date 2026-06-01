@@ -1,9 +1,10 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 
 import { AlertApiService } from '../services/api';
-import { AuthApiService } from '../services/api/auth-api.service';
-import { AuthSessionService } from '../core/auth/auth-session.service';
+import { AuthApiService } from '../identity/auth/auth-api.service';
+import { AuthSessionService } from '../identity/auth/auth-session.service';
+import { CartService } from './cart.service';
 import { WarehouseSidebarComponent } from './sidebar/warehouse-sidebar.component';
 import { WarehouseTopbarComponent } from './topbar/warehouse-topbar.component';
 import { ErrorToastComponent } from '../core/errors/error-toast.component';
@@ -19,10 +20,14 @@ import { ErrorToastComponent } from '../core/errors/error-toast.component';
         [alertCount]="alertCount()"
         [rates]="rates"
         [username]="username()"
+        [cartCount]="cart.count()"
+        [showCart]="isViewerOnly()"
+        [showAlerts]="!isViewerOnly()"
+        (cartClick)="goToCart()"
         (logout)="logout()"
       />
 
-      <app-warehouse-sidebar [alertCount]="alertCount()" />
+      <app-warehouse-sidebar [alertCount]="alertCount()" [roles]="roles()" />
 
       <main class="main">
         <router-outlet />
@@ -37,10 +42,13 @@ export class WarehouseShellComponent implements OnInit, OnDestroy {
   private readonly authApi = inject(AuthApiService);
   private readonly authSession = inject(AuthSessionService);
   private readonly router = inject(Router);
+  readonly cart = inject(CartService);
 
   readonly now = signal(new Date());
   readonly alertCount = signal(0);
   readonly username = signal(this.authSession.username ?? '');
+  readonly roles = signal(this.authSession.roles);
+  readonly isViewerOnly = computed(() => this.roles().includes('VIEWER') && !this.roles().some((role) => ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST', 'WAREHOUSE_WORKER'].includes(role)));
   readonly rates = { eur: 4.25, usd: 3.95 };
 
   private timerId: number | undefined;
@@ -63,10 +71,20 @@ export class WarehouseShellComponent implements OnInit, OnDestroy {
     });
 
     this.authSession.clear();
+    this.cart.clear();
     this.router.navigateByUrl('/login');
   }
 
+  goToCart(): void {
+    this.router.navigateByUrl('/shop');
+  }
+
   private loadAlertCount(): void {
+    if (this.authSession.hasRole('VIEWER') && !this.authSession.hasAnyRole(['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST', 'WAREHOUSE_WORKER'])) {
+      this.alertCount.set(0);
+      return;
+    }
+
     this.alertApi.getCountByType().subscribe({
       next: (stats) => {
         const total = Object.values(stats ?? {}).reduce((sum, count) => sum + (count ?? 0), 0);
@@ -81,10 +99,12 @@ export class WarehouseShellComponent implements OnInit, OnDestroy {
       next: (currentUser) => {
         this.authSession.syncFromCurrentUser(currentUser);
         this.username.set(currentUser.username);
+        this.roles.set(currentUser.roles ?? []);
       },
       error: () => {
         const fallback = this.authSession.username;
         this.username.set(fallback ?? '');
+        this.roles.set(this.authSession.roles);
       }
     });
   }

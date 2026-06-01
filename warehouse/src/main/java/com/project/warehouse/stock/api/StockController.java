@@ -26,6 +26,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import com.project.warehouse.shared.security.SecurityExpressions;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/stock")
@@ -38,16 +40,19 @@ public class StockController {
     }
 
     @PostMapping("/receive")
+    @PreAuthorize(SecurityExpressions.OPERATOR)
     public StockEntryResponse receive(@Valid @RequestBody ReceiveStockRequest request) {
         return stockService.receive(request);
     }
 
     @PostMapping("/receive/by-barcode")
+    @PreAuthorize(SecurityExpressions.OPERATOR)
     public StockEntryResponse receiveByBarcode(@Valid @RequestBody ReceiveStockByBarcodeRequest request) {
         return stockService.receiveByBarcode(request);
     }
 
     @GetMapping("/entries")
+    @PreAuthorize(SecurityExpressions.SPECIALIST)
     public Page<StockEntryResponse> getEntries(
             @RequestParam(required = false) Long productId,
             @RequestParam(required = false) Long supplierId,
@@ -64,16 +69,19 @@ public class StockController {
     }
 
     @GetMapping("/entries/{id}/timeline")
+    @PreAuthorize(SecurityExpressions.SPECIALIST)
     public List<StockEntryTimelineEventResponse> getEntryTimeline(@PathVariable Long id) {
         return stockService.getEntryTimeline(id);
     }
 
     @DeleteMapping("/entries/{id}")
+    @PreAuthorize(SecurityExpressions.MANAGER)
     public void deleteEntry(@PathVariable Long id) {
         stockService.deleteEntry(id);
     }
 
     @PostMapping("/entries/{id}/dispose")
+    @PreAuthorize(SecurityExpressions.SPECIALIST)
     public StockMovementResponse disposeEntry(@PathVariable Long id,
                                               @Valid @RequestBody(required = false) DisposeStockEntryRequest request) {
         return stockService.disposeEntry(id, request);
@@ -81,11 +89,13 @@ public class StockController {
 
 
     @PostMapping("/entries/{id}/move")
+    @PreAuthorize(SecurityExpressions.SPECIALIST)
     public StockEntryResponse moveEntry(@PathVariable Long id,
                                         @Valid @RequestBody MoveStockEntryLocationRequest request) {
         return stockService.moveEntry(id, request);
     }
     @PostMapping("/issue")
+    @PreAuthorize(SecurityExpressions.SPECIALIST)
     public IssueStockResponse issue(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
                                     @Valid @RequestBody IssueStockRequest request) {
         return stockService.issue(request, idempotencyKey);
@@ -93,12 +103,14 @@ public class StockController {
 
 
     @PostMapping("/issue/by-batch")
+    @PreAuthorize(SecurityExpressions.SPECIALIST)
     public IssueStockResponse issueByBatch(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody IssueStockByBatchRequest request) {
         return stockService.issueByBatch(request, idempotencyKey);
     }
     @PostMapping("/issue/by-barcode")
+    @PreAuthorize(SecurityExpressions.SPECIALIST)
     public IssueStockResponse issueByBarcode(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody IssueStockByBarcodeRequest request) {
@@ -106,6 +118,7 @@ public class StockController {
     }
 
     @GetMapping("/movements")
+    @PreAuthorize(SecurityExpressions.SPECIALIST)
     public Page<StockMovementResponse> getMovements(
             @RequestParam(required = false) Long productId,
             @RequestParam(required = false) Long stockEntryId,

@@ -3,7 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
 
-import { AuthApiService } from '../../services/api/auth-api.service';
+import { AuthApiService } from './auth-api.service';
 import { AuthSessionService } from './auth-session.service';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {

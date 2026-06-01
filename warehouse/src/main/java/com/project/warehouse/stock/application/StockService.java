@@ -204,7 +204,7 @@ public class StockService {
         movement.setStockEntry(entry);
         movement.setMovementType(MovementType.OUT);
         movement.setQuantity(request.quantity());
-        movement.setReason(request.reason());
+        movement.setReason(issueReason(request.reason()));
         movement.setOperationId(operationId);
         movement.setMovedAt(timeService.nowDateTime());
         stockMovementRepository.save(movement);
@@ -319,7 +319,7 @@ public class StockService {
             movement.setStockEntry(entry);
             movement.setMovementType(MovementType.OUT);
             movement.setQuantity(taken);
-            movement.setReason(request.reason());
+            movement.setReason(issueReason(request.reason()));
             movement.setOperationId(operationId);
             movement.setMovedAt(timeService.nowDateTime());
             stockMovementRepository.save(movement);
@@ -477,6 +477,13 @@ public class StockService {
                     supplier.setActive(true);
                     return supplierRepository.save(supplier);
                 });
+    }
+
+    private String issueReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            return "ISSUE";
+        }
+        return reason.trim();
     }
 
     private String disposalReason(DisposeStockEntryRequest request) {

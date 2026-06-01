@@ -82,6 +82,17 @@ public interface StockEntryRepository extends JpaRepository<StockEntry, Long> {
     """)
     long countExpiringBetween(@Param("today") LocalDate today, @Param("threshold") LocalDate threshold);
 
+
+    @Query("""
+        select se from StockEntry se
+        join fetch se.product p
+        where se.quantityCurrent > 0
+          and se.expiryDate < :today
+          and se.status <> com.project.warehouse.stock.domain.BatchStatus.DISPOSED
+        order by se.expiryDate asc, se.receivedDate asc, se.id asc
+    """)
+    List<StockEntry> findExpiredEntriesForDisposal(@Param("today") LocalDate today);
+
     @Query("""
         select se.location.id as locationId,
                coalesce(sum(coalesce(se.quantityCurrent, 0)), 0) as usedQuantity,

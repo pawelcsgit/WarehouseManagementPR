@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
+import com.project.warehouse.shared.security.SecurityExpressions;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -77,6 +79,7 @@ public class AuthController {
     }
 
     @GetMapping("/me")
+    @PreAuthorize(SecurityExpressions.AUTHENTICATED)
     public CurrentUserResponse me(Authentication authentication) {
         return authService.me(authentication);
     }

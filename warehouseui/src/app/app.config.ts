@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 
 import { routes } from './app.routes';
 import { API_BASE_URL } from './core/config/api-base-url.token';
-import { authInterceptor } from './core/auth/auth.interceptor';
+import { authInterceptor } from './identity/auth/auth.interceptor';
 import { errorInterceptor } from './core/errors/error.interceptor';
 
 export const appConfig: ApplicationConfig = {

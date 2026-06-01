@@ -7,7 +7,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import com.project.warehouse.shared.security.SecurityExpressions;
+import org.springframework.security.access.prepost.PreAuthorize;
 
+@PreAuthorize(SecurityExpressions.AUTHENTICATED)
 @RestController
 @RequestMapping("/api/dictionaries")
 public class DictionaryController {

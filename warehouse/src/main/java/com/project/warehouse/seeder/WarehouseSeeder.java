@@ -1,4 +1,4 @@
-package com.project.warehouse.bootstrap;
+package com.project.warehouse.seeder;
 
 import com.project.warehouse.catalog.supplier.domain.Supplier;
 import com.project.warehouse.documents.application.WarehouseDocumentService;
@@ -92,6 +92,24 @@ public class WarehouseSeeder implements CommandLineRunner {
     @Value("${warehouse.seed.admin.password:}")
     private String adminPassword;
 
+    @Value("${warehouse.seed.worker.username:}")
+    private String workerUsername;
+
+    @Value("${warehouse.seed.worker.password:}")
+    private String workerPassword;
+
+    @Value("${warehouse.seed.specialist.username:}")
+    private String specialistUsername;
+
+    @Value("${warehouse.seed.specialist.password:}")
+    private String specialistPassword;
+
+    @Value("${warehouse.seed.viewer.username:}")
+    private String viewerUsername;
+
+    @Value("${warehouse.seed.viewer.password:}")
+    private String viewerPassword;
+
     public WarehouseSeeder(CategoryRepository categoryRepository,
                            ProductRepository productRepository,
                            StockEntryRepository stockEntryRepository,
@@ -165,6 +183,9 @@ public class WarehouseSeeder implements CommandLineRunner {
         Map<String, Role> roles = ensurePredefinedRoles();
         Role adminRole = roles.get(PredefinedRole.ADMIN.name());
         ensureAdminUser(adminRole);
+        ensureSeedUser(workerUsername, workerPassword, roles.get(PredefinedRole.WAREHOUSE_WORKER.name()), "worker");
+        ensureSeedUser(specialistUsername, specialistPassword, roles.get(PredefinedRole.WAREHOUSE_SPECIALIST.name()), "specialist");
+        ensureSeedUser(viewerUsername, viewerPassword, roles.get(PredefinedRole.VIEWER.name()), "viewer");
 
         log.info("WarehouseSeeder completed.");
     }
@@ -440,6 +461,30 @@ public class WarehouseSeeder implements CommandLineRunner {
         String normalized = RoleService.normalizeRoleName(roleName);
         return roleRepository.findByName(normalized)
                 .orElseGet(() -> roleRepository.save(new Role(normalized)));
+    }
+
+    private void ensureSeedUser(String username, String password, Role role, String label) {
+        if (username == null || username.isBlank() || password == null || password.isBlank()) {
+            log.warn("{} user seeding skipped: set warehouse.seed.{}.username and warehouse.seed.{}.password", label, label, label);
+            return;
+        }
+
+        if (role == null) {
+            log.warn("{} user seeding skipped: role not found", label);
+            return;
+        }
+
+        String normalizedUsername = username.trim();
+        if (userRepository.existsByUsername(normalizedUsername)) {
+            return;
+        }
+
+        User user = new User();
+        user.setUsername(normalizedUsername);
+        user.setPassword(passwordEncoder.encode(password));
+        user.setEnabled(true);
+        user.setRoles(Set.of(role));
+        userRepository.save(user);
     }
 
     private void ensureAdminUser(Role adminRole) {

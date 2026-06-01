@@ -15,7 +15,10 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import com.project.warehouse.shared.security.SecurityExpressions;
+import org.springframework.security.access.prepost.PreAuthorize;
 
+@PreAuthorize(SecurityExpressions.MANAGER)
 @RestController
 @RequestMapping("/api/locations")
 public class WarehouseLocationController {

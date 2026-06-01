@@ -12,8 +12,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.project.warehouse.shared.security.SecurityExpressions;
 
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize(SecurityExpressions.ADMIN)
 @RestController
 @RequestMapping("/api/admin/expiry")
 public class AdminManualExpiryController {

@@ -50,7 +50,7 @@ public class AlertService {
 
     @Transactional(readOnly = true)
     public Page<AlertResponse> getActiveAlerts(Pageable pageable) {
-        return alertRepository.findActiveAlerts(AlertType.EXPIRED, pageable)
+        return alertRepository.findByAcknowledgedFalse(pageable)
                 .map(AlertMapper::toResponse);
     }
 
@@ -63,7 +63,7 @@ public class AlertService {
 
     @Transactional(readOnly = true)
     public Page<AlertResponse> getActiveAlertsByType(AlertType type, Pageable pageable) {
-        return alertRepository.findByAlertTypeAndAcknowledgedFalseOrderByCreatedAtDesc(type, pageable)
+        return alertRepository.findByAlertTypeAndAcknowledgedFalse(type, pageable)
                 .map(AlertMapper::toResponse);
     }
 

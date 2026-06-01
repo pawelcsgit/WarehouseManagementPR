@@ -10,7 +10,7 @@ import {
   UnitType
 } from '../../models/dto';
 import { AlertApiService, ProductApiService, StockApiService } from '../../services/api';
-import { AuthSessionService } from '../../core/auth/auth-session.service';
+import { AuthSessionService } from '../../identity/auth/auth-session.service';
 import { AlertRow, AlertSeverity } from '../warehouse.models';
 import { formatDate } from '../warehouse-view-utils';
 

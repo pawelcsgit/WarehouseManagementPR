@@ -15,7 +15,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 import java.util.List;
+import com.project.warehouse.shared.security.SecurityExpressions;
+import org.springframework.security.access.prepost.PreAuthorize;
 
+@PreAuthorize(SecurityExpressions.SPECIALIST)
 @RestController
 @RequestMapping("/api/alerts")
 public class AlertController {

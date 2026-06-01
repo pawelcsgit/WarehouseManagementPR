@@ -14,6 +14,8 @@ import org.springframework.data.web.SortDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.project.warehouse.shared.security.SecurityExpressions;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/products")
@@ -26,26 +28,31 @@ public class ProductController {
     }
 
     @GetMapping
+    @PreAuthorize(SecurityExpressions.AUTHENTICATED)
     public Page<ProductResponse> getAll(@ParameterObject @PageableDefault(size = 10, sort = "name") Pageable pageable) {
         return productService.getAll(pageable);
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize(SecurityExpressions.AUTHENTICATED)
     public ProductResponse getById(@PathVariable Long id) {
         return productService.getById(id);
     }
 
     @GetMapping("/barcode/{barcode}")
+    @PreAuthorize(SecurityExpressions.AUTHENTICATED)
     public ProductResponse getByBarcode(@PathVariable String barcode) {
         return productService.getByBarcode(barcode);
     }
 
     @PostMapping
+    @PreAuthorize(SecurityExpressions.MANAGER)
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody CreateProductRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(productService.create(request));
     }
 
     @GetMapping("/{id}/stock")
+    @PreAuthorize(SecurityExpressions.SPECIALIST)
     public Page<StockEntryResponse> getStockByProduct(
             @PathVariable Long id,
             @ParameterObject
