@@ -4,6 +4,7 @@ public enum WarehouseLocationType {
     RECEIVING,
     PICKING,
     BULK,
+    SINGLE,
     PACKING,
     SHIPPING,
     QUARANTINE,

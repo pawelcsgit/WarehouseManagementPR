@@ -3,28 +3,28 @@ package com.project.warehouse.alert.scheduler;
 import com.project.warehouse.alert.domain.Alert;
 import com.project.warehouse.alert.infrastructure.AlertRepository;
 import com.project.warehouse.shared.notification.application.NotificationService;
-import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Component
-public class AlertDispatcher implements Runnable {
+public class AlertDispatcher {
 
     private static final Logger log = LoggerFactory.getLogger(AlertDispatcher.class);
+    private static final int MAX_ALERTS_PER_TICK = 100;
 
     private final BlockingQueue<Alert> alertQueue;
     private final Set<String> alertInFlightKeys;
     private final AlertRepository alertRepository;
     private final NotificationService notificationService;
 
-    private volatile boolean running = true;
-    private Thread dispatcherThread;
+    private final AtomicBoolean running = new AtomicBoolean(false);
 
     public AlertDispatcher(BlockingQueue<Alert> alertQueue,
                            Set<String> alertInFlightKeys,
@@ -36,30 +36,22 @@ public class AlertDispatcher implements Runnable {
         this.notificationService = notificationService;
     }
 
-    @PostConstruct
-    public void start() {
-        dispatcherThread = new Thread(this, "alert-dispatcher");
-        dispatcherThread.setDaemon(true);
-        dispatcherThread.start();
-        log.info("AlertDispatcher started");
-    }
-
-    @Override
-    public void run() {
-        while (running && !Thread.currentThread().isInterrupted()) {
-            try {
-                Alert alert = alertQueue.poll(1, TimeUnit.SECONDS);
-                if (alert != null) {
-                    processAlert(alert);
-                }
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                break;
-            }
+    @Scheduled(fixedDelayString = "${warehouse.alert.dispatch-interval-ms:1000}")
+    public void dispatchQueuedAlerts() {
+        if (!running.compareAndSet(false, true)) {
+            return;
         }
 
-        drainRemainingAlerts();
-        log.info("AlertDispatcher stopped");
+        try {
+            int processed = 0;
+            Alert alert;
+            while (processed < MAX_ALERTS_PER_TICK && (alert = alertQueue.poll()) != null) {
+                processAlert(alert);
+                processed++;
+            }
+        } finally {
+            running.set(false);
+        }
     }
 
     private void processAlert(Alert alert) {
@@ -94,14 +86,7 @@ public class AlertDispatcher implements Runnable {
 
     @PreDestroy
     public void stop() {
-        running = false;
-        if (dispatcherThread != null) {
-            dispatcherThread.interrupt();
-            try {
-                dispatcherThread.join(5_000);
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            }
-        }
+        drainRemainingAlerts();
+        log.info("AlertDispatcher stopped");
     }
 }

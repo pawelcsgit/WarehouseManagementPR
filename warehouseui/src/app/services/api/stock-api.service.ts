@@ -14,6 +14,7 @@ import {
   PageQueryDto,
   PageResponseDto,
   ReceiveStockByBarcodeRequestDto,
+  ReceiveStockExcelImportResultResponseDto,
   ReceiveStockRequestDto,
   StockEntryResponseDto,
   StockEntryTimelineEventResponseDto,
@@ -21,6 +22,7 @@ import {
 } from '../../models/dto';
 import { API_BASE_URL } from '../../core/config/api-base-url.token';
 import { buildHttpParams } from './http-params.util';
+import { idempotencyHeaders } from './idempotency-key.util';
 
 export interface StockEntriesQueryDto extends PageQueryDto {
   productId?: number;
@@ -50,6 +52,20 @@ export class StockApiService {
 
   receiveByBarcode(request: ReceiveStockByBarcodeRequestDto): Observable<StockEntryResponseDto> {
     return this.http.post<StockEntryResponseDto>(`${this.endpoint}/receive/by-barcode`, request);
+  }
+
+  receiveExcel(file: File, idempotencyKey?: string): Observable<ReceiveStockExcelImportResultResponseDto> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<ReceiveStockExcelImportResultResponseDto>(
+      `${this.endpoint}/receive/excel`,
+      formData,
+      idempotencyHeaders(idempotencyKey)
+    );
+  }
+
+  getReceiveTemplate(): Observable<Blob> {
+    return this.http.get(`${this.endpoint}/receive/template`, { responseType: 'blob' });
   }
 
   getEntries(query?: StockEntriesQueryDto): Observable<PageResponseDto<StockEntryResponseDto>> {

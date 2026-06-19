@@ -93,7 +93,7 @@ class CustomerOrderServiceTest {
             order.getItems().get(0).setId(100L);
             return order;
         });
-        when(stockEntryRepository.findFifoEntriesForUpdate(1L)).thenReturn(List.of(entry));
+        when(stockEntryRepository.findFifoEntriesForUpdate(eq(1L), any(LocalDate.class))).thenReturn(List.of(entry));
         when(reservationRepository.save(any(CustomerOrderReservation.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(statusHistoryRepository.findByOrderIdOrderByChangedAtDesc(10L)).thenReturn(List.of());
 
@@ -130,7 +130,7 @@ class CustomerOrderServiceTest {
         StockEntry second = stockEntry(2L, product, 10, 2, LocalDate.of(2026, 5, 20));
 
         when(orderRepository.findById(10L)).thenReturn(Optional.of(order));
-        when(stockEntryRepository.findFifoEntriesForUpdate(1L)).thenReturn(List.of(first, second));
+        when(stockEntryRepository.findFifoEntriesForUpdate(eq(1L), any(LocalDate.class))).thenReturn(List.of(first, second));
         when(statusHistoryRepository.findByOrderIdOrderByChangedAtDesc(10L)).thenReturn(List.of());
 
         CustomerOrderResponse result = orderService.reserve(10L);
@@ -150,7 +150,7 @@ class CustomerOrderServiceTest {
         StockEntry first = stockEntry(1L, product, 5, 0, LocalDate.of(2026, 5, 14));
 
         when(orderRepository.findById(10L)).thenReturn(Optional.of(order));
-        when(stockEntryRepository.findFifoEntriesForUpdate(1L)).thenReturn(List.of(first));
+        when(stockEntryRepository.findFifoEntriesForUpdate(eq(1L), any(LocalDate.class))).thenReturn(List.of(first));
 
         assertThrows(InsufficientStockException.class, () -> orderService.reserve(10L));
     }
@@ -162,7 +162,7 @@ class CustomerOrderServiceTest {
         when(orderRepository.findById(10L)).thenReturn(Optional.of(order));
 
         assertThrows(ConflictException.class, () -> orderService.reserve(10L));
-        verify(stockEntryRepository, never()).findFifoEntriesForUpdate(anyLong());
+        verify(stockEntryRepository, never()).findFifoEntriesForUpdate(anyLong(), any(LocalDate.class));
     }
 
     @Test
@@ -191,6 +191,26 @@ class CustomerOrderServiceTest {
         assertEquals(MovementType.OUT, movementCaptor.getValue().getMovementType());
         assertEquals("ORDER:ORD-1", movementCaptor.getValue().getReason());
         verify(reservationRepository).deleteByOrderId(10L);
+    }
+
+    @Test
+    void pickup_shouldRejectExpiredReservedStock() {
+        Product product = product(1L, "Mleko");
+        CustomerOrderItem item = orderItem(100L, product, 8);
+        item.setReservedQuantity(8);
+        CustomerOrder order = order(10L, "ORD-1", CustomerOrderStatus.READY_FOR_PICKUP, item);
+        StockEntry entry = stockEntry(1L, product, 10, 8, LocalDate.of(2026, 5, 1));
+        CustomerOrderReservation reservation = reservation(200L, order, item, entry, 8);
+
+        when(orderRepository.findById(10L)).thenReturn(Optional.of(order));
+        when(reservationRepository.findByOrderIdOrderByIdAsc(10L)).thenReturn(List.of(reservation));
+
+        assertThrows(ConflictException.class, () -> orderService.pickup(10L));
+
+        assertEquals(10, entry.getQuantityCurrent());
+        assertEquals(8, entry.getQuantityReserved());
+        verify(stockMovementRepository, never()).save(any(StockMovement.class));
+        verify(reservationRepository, never()).deleteByOrderId(10L);
     }
 
     @Test

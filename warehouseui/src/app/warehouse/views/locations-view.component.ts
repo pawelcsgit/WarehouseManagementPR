@@ -29,7 +29,7 @@ import { WarehouseLocationApiService } from '../../services/api';
                   <td class="mono dim">{{ address(location) }}</td>
                   <td class="mono">{{ location.usedQuantity }}</td>
                   <td class="mono dim">{{ location.reservedQuantity }}</td>
-                  <td class="mono">{{ location.availableQuantity ?? 'bez limitu' }}</td>
+                  <td class="mono">{{ availablePercentLabel(location) }}</td>
                   <td>
                     <div class="capacity-cell">
                       <span class="mono">{{ capacityLabel(location) }}</span>
@@ -64,6 +64,10 @@ import { WarehouseLocationApiService } from '../../services/api';
             <input class="filter-input" placeholder="Polka" [(ngModel)]="shelf" />
             <input class="filter-input" placeholder="Bin" [(ngModel)]="bin" />
           </div>
+          <div class="filter-bar compact">
+            <input class="filter-input" type="number" min="1" placeholder="Szer. cm" [(ngModel)]="widthCm" />
+            <input class="filter-input" type="number" min="1" placeholder="Dl. cm" [(ngModel)]="lengthCm" />
+          </div>
           <input class="filter-input" type="number" min="0" placeholder="Pojemnosc" [(ngModel)]="capacityQuantity" />
           <label class="checkline"><input type="checkbox" [(ngModel)]="blocked" /> Zablokowana</label>
           @if (blocked) { <input class="filter-input" placeholder="Powod blokady" [(ngModel)]="blockedReason" /> }
@@ -82,6 +86,10 @@ import { WarehouseLocationApiService } from '../../services/api';
             <label>Regaly<input class="filter-input" type="number" min="1" max="100" [(ngModel)]="layoutRacksPerAisle" /></label>
             <label>Polki<input class="filter-input" type="number" min="1" max="50" [(ngModel)]="layoutShelvesPerRack" /></label>
             <label>Biny<input class="filter-input" type="number" min="1" max="50" [(ngModel)]="layoutBinsPerShelf" /></label>
+          </div>
+          <div class="generator-grid">
+            <label>Szer. polki cm<input class="filter-input" type="number" min="1" [(ngModel)]="layoutWidthCm" /></label>
+            <label>Dl. polki cm<input class="filter-input" type="number" min="1" [(ngModel)]="layoutLengthCm" /></label>
           </div>
           <input class="filter-input" type="number" min="0" placeholder="Pojemnosc kazdej lokacji" [(ngModel)]="layoutCapacityQuantity" />
           <div class="layout-preview mono dim">Wygeneruje: {{ plannedLocationCount() }} lokacji</div>
@@ -165,7 +173,7 @@ export class LocationsViewComponent implements OnInit {
   readonly topology = signal<WarehouseTopologyNodeResponseDto[]>([]);
   readonly layoutResult = signal<GenerateWarehouseLayoutResponseDto | null>(null);
   readonly error = signal<string | null>(null);
-  readonly locationTypes: WarehouseLocationType[] = ['RECEIVING', 'PICKING', 'BULK', 'PACKING', 'SHIPPING', 'QUARANTINE', 'DAMAGED', 'RETURNS', 'DISPOSAL'];
+  readonly locationTypes: WarehouseLocationType[] = ['RECEIVING', 'PICKING', 'BULK', 'SINGLE', 'PACKING', 'SHIPPING', 'QUARANTINE', 'DAMAGED', 'RETURNS', 'DISPOSAL'];
 
   code = '';
   name = '';
@@ -176,6 +184,8 @@ export class LocationsViewComponent implements OnInit {
   shelf = '';
   bin = '';
   capacityQuantity: number | null = null;
+  widthCm: number | null = null;
+  lengthCm: number | null = null;
   blocked = false;
   blockedReason = '';
 
@@ -188,6 +198,8 @@ export class LocationsViewComponent implements OnInit {
   layoutShelvesPerRack = 3;
   layoutBinsPerShelf = 1;
   layoutCapacityQuantity: number | null = 100;
+  layoutWidthCm: number | null = 1000;
+  layoutLengthCm: number | null = 100;
 
   ngOnInit(): void { this.load(); }
 
@@ -203,6 +215,8 @@ export class LocationsViewComponent implements OnInit {
       shelf: this.shelf || null,
       bin: this.bin || null,
       capacityQuantity: this.capacityQuantity,
+      widthCm: this.widthCm,
+      lengthCm: this.lengthCm,
       blocked: this.blocked,
       blockedReason: this.blocked ? this.blockedReason || null : null
     }).subscribe({
@@ -222,6 +236,8 @@ export class LocationsViewComponent implements OnInit {
       shelvesPerRack: Number(this.layoutShelvesPerRack),
       binsPerShelf: Number(this.layoutBinsPerShelf),
       capacityQuantity: this.layoutCapacityQuantity === null ? null : Number(this.layoutCapacityQuantity),
+      widthCm: this.layoutWidthCm === null ? null : Number(this.layoutWidthCm),
+      lengthCm: this.layoutLengthCm === null ? null : Number(this.layoutLengthCm),
       active: true
     }).subscribe({
       next: (response) => { this.layoutResult.set(response); this.error.set(null); this.load(); },
@@ -252,13 +268,27 @@ export class LocationsViewComponent implements OnInit {
   }
 
   capacityLabel(location: WarehouseLocationResponseDto): string {
+    if (location.capacityAreaCm2 !== null && location.capacityAreaCm2 !== undefined) {
+      return `${location.usedAreaCm2}/${location.capacityAreaCm2} cm2 (${location.occupancyPercent ?? 0}%)`;
+    }
     if (location.capacityQuantity === null || location.capacityQuantity === undefined) {
       return `${location.usedQuantity}/bez limitu`;
     }
     return `${location.usedQuantity}/${location.capacityQuantity} (${location.occupancyPercent ?? 0}%)`;
   }
 
+  availablePercentLabel(location: WarehouseLocationResponseDto): string {
+    if (location.occupancyPercent === null || location.occupancyPercent === undefined) {
+      return '100%';
+    }
+    const availablePercent = Math.max(0, Math.min(100, 100 - location.occupancyPercent));
+    return `${this.roundPercent(availablePercent)}%`;
+  }
+
   nodeCapacityLabel(node: WarehouseTopologyNodeResponseDto): string {
+    if (node.capacityAreaCm2 !== null && node.capacityAreaCm2 !== undefined) {
+      return `${node.usedAreaCm2}/${node.capacityAreaCm2} cm2 | wolne ${node.availableAreaCm2 ?? 0}`;
+    }
     if (node.capacityQuantity === null || node.capacityQuantity === undefined) {
       return `${node.usedQuantity}/bez limitu`;
     }
@@ -273,6 +303,10 @@ export class LocationsViewComponent implements OnInit {
     if ((value ?? 0) >= 100) return 'danger';
     if ((value ?? 0) >= 80) return 'warn';
     return '';
+  }
+
+  private roundPercent(value: number): number {
+    return Math.round(value * 100) / 100;
   }
 
   isFull(node: WarehouseTopologyNodeResponseDto): boolean {
@@ -294,6 +328,8 @@ export class LocationsViewComponent implements OnInit {
     this.shelf = '';
     this.bin = '';
     this.capacityQuantity = null;
+    this.widthCm = null;
+    this.lengthCm = null;
     this.blocked = false;
     this.blockedReason = '';
     this.error.set(null);
@@ -301,12 +337,32 @@ export class LocationsViewComponent implements OnInit {
 
   private load(): void {
     this.locationApi.getAll({ page: 0, size: 100, sort: 'code,asc' }).subscribe({
-      next: (response) => this.locations.set(response.content),
+      next: (response) => this.locations.set(this.sortLocations(response.content)),
       error: () => this.error.set('Nie udalo sie pobrac lokalizacji')
     });
     this.locationApi.getTopology().subscribe({
       next: (response) => this.topology.set(response),
       error: () => this.error.set('Nie udalo sie pobrac topologii magazynu')
     });
+  }
+
+  private sortLocations(locations: WarehouseLocationResponseDto[]): WarehouseLocationResponseDto[] {
+    return [...locations].sort((a, b) => {
+      const typeOrder = this.locationTypeOrder(a) - this.locationTypeOrder(b);
+      if (typeOrder !== 0) {
+        return typeOrder;
+      }
+      return a.code.localeCompare(b.code);
+    });
+  }
+
+  private locationTypeOrder(location: WarehouseLocationResponseDto): number {
+    if (location.type === 'SINGLE') {
+      return 0;
+    }
+    if (location.type === 'BULK') {
+      return 1;
+    }
+    return 2;
   }
 }

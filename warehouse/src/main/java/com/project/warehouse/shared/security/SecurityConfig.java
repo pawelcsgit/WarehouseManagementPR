@@ -28,7 +28,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 public class SecurityConfig {
 
     private static final String[] AUTHENTICATED_ROLES = {
-            "ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "VIEWER"
+            "ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "CLIENT"
     };
 
     private final AppUserDetailsService userDetailsService;

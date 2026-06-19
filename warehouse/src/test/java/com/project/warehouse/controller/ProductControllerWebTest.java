@@ -51,19 +51,19 @@ class ProductControllerWebTest {
     @Test
     void getAll_shouldReturnOk() throws Exception {
         when(productService.getAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
-                new ProductResponse(1L, "Mleko", 2L, "Nabial", UnitType.SZT, "5901", 5, 6, 0, 6, true, LocalDateTime.of(2026, 5, 12, 9, 0))
+                new ProductResponse(1L, "Mleko", 2L, "Nabial", UnitType.SZT, "5900000000001", 5, 6, 0, 6, true, null, null, null, null, null, LocalDateTime.of(2026, 5, 12, 9, 0))
         ), PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/api/products"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].name").value("Mleko"))
-                .andExpect(jsonPath("$.content[0].barcode").value("5901"))
+                .andExpect(jsonPath("$.content[0].barcode").value("5900000000001"))
                 .andExpect(jsonPath("$.size").value(10));
     }
 
     @Test
     void create_shouldValidateInput() throws Exception {
-        CreateProductRequest invalid = new CreateProductRequest("Mleko", 1L, UnitType.SZT, "", 0, true);
+        CreateProductRequest invalid = new CreateProductRequest("Mleko", 1L, UnitType.SZT, "", 0, true, null, null, null);
 
         mockMvc.perform(post("/api/products")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -74,8 +74,8 @@ class ProductControllerWebTest {
 
     @Test
     void create_shouldReturnCreated() throws Exception {
-        CreateProductRequest request = new CreateProductRequest("Mleko", 2L, UnitType.SZT, "5901", 5, true);
-        ProductResponse response = new ProductResponse(1L, "Mleko", 2L, "Nabial", UnitType.SZT, "5901", 5, 6, 0, 6, true, LocalDateTime.of(2026, 5, 12, 9, 0));
+        CreateProductRequest request = new CreateProductRequest("Mleko", 2L, UnitType.SZT, "5900000000001", 5, true, null, null, null);
+        ProductResponse response = new ProductResponse(1L, "Mleko", 2L, "Nabial", UnitType.SZT, "5900000000001", 5, 6, 0, 6, true, null, null, null, null, null, LocalDateTime.of(2026, 5, 12, 9, 0));
         when(productService.create(request)).thenReturn(response);
 
         mockMvc.perform(post("/api/products")
@@ -88,14 +88,14 @@ class ProductControllerWebTest {
 
     @Test
     void getByBarcode_shouldReturnProduct() throws Exception {
-        when(productService.getByBarcode("5901")).thenReturn(
-                new ProductResponse(1L, "Mleko", 2L, "Nabial", UnitType.SZT, "5901", 5, 6, 0, 6, true, LocalDateTime.of(2026, 5, 12, 9, 0))
+        when(productService.getByBarcode("5900000000001")).thenReturn(
+                new ProductResponse(1L, "Mleko", 2L, "Nabial", UnitType.SZT, "5900000000001", 5, 6, 0, 6, true, null, null, null, null, null, LocalDateTime.of(2026, 5, 12, 9, 0))
         );
 
-        mockMvc.perform(get("/api/products/barcode/5901"))
+        mockMvc.perform(get("/api/products/barcode/5900000000001"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
-                .andExpect(jsonPath("$.barcode").value("5901"));
+                .andExpect(jsonPath("$.barcode").value("5900000000001"));
     }
 
     @Test
@@ -111,3 +111,4 @@ class ProductControllerWebTest {
                 .andExpect(jsonPath("$.size").value(10));
     }
 }
+

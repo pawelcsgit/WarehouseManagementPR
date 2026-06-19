@@ -44,6 +44,10 @@ export class WarehouseDocumentApiService {
     return this.http.patch<WarehouseDocumentResponseDto>(`${this.endpoint}/${id}/cancel`, {});
   }
 
+  getPdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.endpoint}/${id}/pdf`, { responseType: 'blob' });
+  }
+
   pdfUrl(id: number): string {
     return `${this.endpoint}/${id}/pdf`;
   }

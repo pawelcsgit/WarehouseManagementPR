@@ -77,9 +77,9 @@ class SecurityAuthorizationWebTest {
                                     "/api/auth/refresh",
                                     "/api/auth/logout"
                             ).permitAll()
-                            .requestMatchers(HttpMethod.GET, "/api/auth/me").hasAnyRole("ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "VIEWER")
+                            .requestMatchers(HttpMethod.GET, "/api/auth/me").hasAnyRole("ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "CLIENT")
                             .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                            .anyRequest().hasAnyRole("ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "VIEWER")
+                            .anyRequest().hasAnyRole("ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "CLIENT")
                     );
             return http.build();
         }
@@ -109,7 +109,7 @@ class SecurityAuthorizationWebTest {
     @Test
     void login_shouldBePublicWithoutToken() throws Exception {
         AuthRequest request = new AuthRequest("pawel", "secret123");
-        when(authService.login(request)).thenReturn(new AuthResult("jwt-token", "refresh-token", "pawel", Set.of("VIEWER")));
+        when(authService.login(request)).thenReturn(new AuthResult("jwt-token", "refresh-token", "pawel", Set.of("CLIENT")));
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(APPLICATION_JSON)
@@ -122,7 +122,7 @@ class SecurityAuthorizationWebTest {
     @Test
     void register_shouldBePublicWithoutToken() throws Exception {
         RegisterRequest request = new RegisterRequest("new-user", "secret123");
-        when(authService.register(request)).thenReturn(new AuthResult("jwt-token-2", "refresh-token-2", "new-user", Set.of("VIEWER")));
+        when(authService.register(request)).thenReturn(new AuthResult("jwt-token-2", "refresh-token-2", "new-user", Set.of("CLIENT")));
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(APPLICATION_JSON)
@@ -140,18 +140,18 @@ class SecurityAuthorizationWebTest {
 
     @Test
     void me_shouldReturnCurrentUserForAuthenticatedUser() throws Exception {
-        when(authService.me(any())).thenReturn(new CurrentUserResponse("pawel", Set.of("VIEWER")));
+        when(authService.me(any())).thenReturn(new CurrentUserResponse("pawel", Set.of("CLIENT")));
 
         mockMvc.perform(get("/api/auth/me")
-                        .with(SecurityMockMvcRequestPostProcessors.user("pawel").roles("VIEWER")))
+                        .with(SecurityMockMvcRequestPostProcessors.user("pawel").roles("CLIENT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("pawel"))
-                .andExpect(jsonPath("$.roles[0]").value("VIEWER"));
+                .andExpect(jsonPath("$.roles[0]").value("CLIENT"));
     }
 
 
     @ParameterizedTest
-    @ValueSource(strings = {"ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "VIEWER"})
+    @ValueSource(strings = {"ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "CLIENT"})
     void me_shouldReturnAuthenticatedUserRoleForEachPredefinedRole(String role) throws Exception {
         when(authService.me(any())).thenReturn(new CurrentUserResponse("user-" + role.toLowerCase(), Set.of(role)));
 
@@ -163,7 +163,7 @@ class SecurityAuthorizationWebTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "VIEWER"})
+    @ValueSource(strings = {"ADMIN", "WAREHOUSE_MANAGER", "WAREHOUSE_SPECIALIST", "WAREHOUSE_WORKER", "CLIENT"})
     void categories_shouldAllowEveryPredefinedRole(String role) throws Exception {
         when(categoryService.getAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(
                 new CategoryResponse(1L, "Nabial", "NAB", LocalDateTime.of(2026, 5, 12, 10, 0))
@@ -188,7 +188,7 @@ class SecurityAuthorizationWebTest {
         ), PageRequest.of(0, 10), 1));
 
         mockMvc.perform(get("/api/categories")
-                        .with(SecurityMockMvcRequestPostProcessors.user("pawel").roles("VIEWER")))
+                        .with(SecurityMockMvcRequestPostProcessors.user("pawel").roles("CLIENT")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].code").value("NAB"));
     }
@@ -203,7 +203,7 @@ class SecurityAuthorizationWebTest {
     @Test
     void adminTime_shouldReturn403ForNonAdminUser() throws Exception {
         mockMvc.perform(get("/api/admin/time")
-                        .with(SecurityMockMvcRequestPostProcessors.user("pawel").roles("VIEWER")))
+                        .with(SecurityMockMvcRequestPostProcessors.user("pawel").roles("CLIENT")))
                 .andExpect(status().isForbidden());
     }
 

@@ -108,6 +108,8 @@ public class WarehouseLocationService {
                         location.setShelf(shelf);
                         location.setBin(bin);
                         location.setCapacityQuantity(request.capacityQuantity());
+                        location.setWidthCm(request.widthCm());
+                        location.setLengthCm(request.lengthCm());
                         location.setActive(active);
                         location.setBlocked(false);
                         locationRepository.save(location);
@@ -137,6 +139,8 @@ public class WarehouseLocationService {
         location.setShelf(blankToUpperNull(request.shelf()));
         location.setBin(blankToUpperNull(request.bin()));
         location.setCapacityQuantity(request.capacityQuantity());
+        location.setWidthCm(request.widthCm());
+        location.setLengthCm(request.lengthCm());
         location.setBlocked(request.blocked() != null && request.blocked());
         location.setBlockedReason(blankToNull(request.blockedReason()));
         return toResponse(locationRepository.save(location));
@@ -200,6 +204,10 @@ public class WarehouseLocationService {
                             response.usedQuantity(),
                             response.reservedQuantity(),
                             response.availableQuantity(),
+                            response.capacityAreaCm2(),
+                            response.usedAreaCm2(),
+                            response.reservedAreaCm2(),
+                            response.availableAreaCm2(),
                             response.occupancyPercent(),
                             response,
                             List.of()
@@ -228,6 +236,10 @@ public class WarehouseLocationService {
                     capacity.usedQuantity(),
                     capacity.reservedQuantity(),
                     capacity.availableQuantity(),
+                    capacity.capacityAreaCm2(),
+                    capacity.usedAreaCm2(),
+                    capacity.reservedAreaCm2(),
+                    capacity.availableAreaCm2(),
                     capacity.occupancyPercent(),
                     null,
                     children
@@ -243,9 +255,19 @@ public class WarehouseLocationService {
         Integer capacity = hasCapacity
                 ? children.stream().map(WarehouseTopologyNodeResponse::capacityQuantity).filter(v -> v != null).mapToInt(Integer::intValue).sum()
                 : null;
+        boolean hasAreaCapacity = children.stream().anyMatch(child -> child.capacityAreaCm2() != null);
+        Integer capacityArea = hasAreaCapacity
+                ? children.stream().map(WarehouseTopologyNodeResponse::capacityAreaCm2).filter(v -> v != null).mapToInt(Integer::intValue).sum()
+                : null;
+        int usedArea = children.stream().map(WarehouseTopologyNodeResponse::usedAreaCm2).filter(v -> v != null).mapToInt(Integer::intValue).sum();
+        int reservedArea = children.stream().map(WarehouseTopologyNodeResponse::reservedAreaCm2).filter(v -> v != null).mapToInt(Integer::intValue).sum();
         Integer available = capacity == null ? null : Math.max(0, capacity - used);
-        Double occupancy = capacity == null || capacity == 0 ? null : Math.round((used * 10000.0 / capacity)) / 100.0;
-        return new AggregatedCapacity(capacity, used, reserved, available, occupancy);
+        Integer availableArea = capacityArea == null ? null : Math.max(0, capacityArea - usedArea);
+        Double occupancy = capacityArea == null || capacityArea == 0 ? null : Math.round((usedArea * 10000.0 / capacityArea)) / 100.0;
+        if (occupancy == null) {
+            occupancy = capacity == null || capacity == 0 ? null : Math.round((used * 10000.0 / capacity)) / 100.0;
+        }
+        return new AggregatedCapacity(capacity, used, reserved, available, capacityArea, usedArea, reservedArea, availableArea, occupancy);
     }
 
     private WarehouseLocationResponse toResponse(WarehouseLocation location) {
@@ -269,10 +291,16 @@ public class WarehouseLocationService {
                 location.getRack(),
                 location.getShelf(),
                 location.getBin(),
+                location.getWidthCm(),
+                location.getLengthCm(),
+                metrics.capacityAreaCm2(),
                 metrics.capacityQuantity(),
                 metrics.usedQuantity(),
                 metrics.reservedQuantity(),
                 metrics.availableQuantity(),
+                metrics.usedAreaCm2(),
+                metrics.reservedAreaCm2(),
+                metrics.availableAreaCm2(),
                 metrics.occupancyPercent(),
                 Boolean.TRUE.equals(location.getBlocked()),
                 location.getBlockedReason(),
@@ -323,6 +351,10 @@ public class WarehouseLocationService {
             Integer usedQuantity,
             Integer reservedQuantity,
             Integer availableQuantity,
+            Integer capacityAreaCm2,
+            Integer usedAreaCm2,
+            Integer reservedAreaCm2,
+            Integer availableAreaCm2,
             Double occupancyPercent
     ) {}
 }

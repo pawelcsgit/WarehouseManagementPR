@@ -4,6 +4,7 @@ import com.project.warehouse.admin.time.application.TimeService;
 import com.project.warehouse.catalog.category.domain.Category;
 import com.project.warehouse.catalog.product.domain.Product;
 import com.project.warehouse.catalog.product.domain.UnitType;
+import com.project.warehouse.catalog.supplier.application.SupplierResolverService;
 import com.project.warehouse.catalog.supplier.domain.Supplier;
 import com.project.warehouse.location.domain.WarehouseLocation;
 import com.project.warehouse.stock.dto.DisposeStockEntryRequest;
@@ -25,13 +26,13 @@ import com.project.warehouse.shared.exception.BadRequestException;
 import com.project.warehouse.shared.exception.ConflictException;
 import com.project.warehouse.shared.exception.InsufficientStockException;
 import com.project.warehouse.shared.exception.ResourceNotFoundException;
+import com.project.warehouse.shared.idempotency.domain.IdempotencyRecord;
+import com.project.warehouse.shared.idempotency.infrastructure.IdempotencyRecordRepository;
 import com.project.warehouse.orders.customer.infrastructure.CustomerOrderReservationRepository;
-import com.project.warehouse.stock.infrastructure.IdempotencyRecordRepository;
 import com.project.warehouse.catalog.product.infrastructure.ProductRepository;
 import com.project.warehouse.stock.domain.*;
 import com.project.warehouse.stock.infrastructure.StockEntryRepository;
 import com.project.warehouse.stock.infrastructure.StockMovementRepository;
-import com.project.warehouse.catalog.supplier.infrastructure.SupplierRepository;
 import com.project.warehouse.location.infrastructure.WarehouseLocationRepository;
 import com.project.warehouse.tasks.putaway.application.PutawayTaskService;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,7 +77,7 @@ class StockServiceTest {
     private TimeService timeService;
 
     @Mock
-    private SupplierRepository supplierRepository;
+    private SupplierResolverService supplierResolverService;
 
     @Mock
     private WarehouseLocationRepository locationRepository;
@@ -94,6 +95,9 @@ class StockServiceTest {
     void setUp() {
         lenient().when(timeService.nowDate()).thenReturn(LocalDate.of(2026, 5, 12));
         lenient().when(timeService.nowDateTime()).thenReturn(LocalDateTime.of(2026, 5, 12, 12, 0));
+        lenient().when(idempotencyRecordRepository.findByIdempotencyKey(anyString())).thenReturn(Optional.empty());
+        lenient().when(idempotencyRecordRepository.saveAndFlush(any(IdempotencyRecord.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -108,12 +112,11 @@ class StockServiceTest {
     void receiveByBarcode_shouldResolveProductAndReceiveStock() {
         Product product = product(1L);
         ReceiveStockByBarcodeRequest request = new ReceiveStockByBarcodeRequest(
-                "5901", "B1", 10, LocalDate.now().plusDays(5), LocalDate.now(), "ABC", new BigDecimal("2.50")
+                "5900000000001", "B1", 10, LocalDate.now().plusDays(5), LocalDate.now(), "ABC", new BigDecimal("2.50")
         );
-        when(productRepository.findByBarcode("5901")).thenReturn(Optional.of(product));
+        when(productRepository.findByBarcode("5900000000001")).thenReturn(Optional.of(product));
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
-        when(supplierRepository.findByNameIgnoreCase("ABC")).thenReturn(Optional.empty());
-        when(supplierRepository.save(any(Supplier.class))).thenReturn(supplier("ABC"));
+        when(supplierResolverService.findOrCreateByName("ABC")).thenReturn(supplier("ABC"));
         when(stockEntryRepository.save(any(StockEntry.class))).thenAnswer(invocation -> {
             StockEntry entry = invocation.getArgument(0);
             entry.setId(10L);
@@ -140,7 +143,7 @@ class StockServiceTest {
         IssueStockRequest request = new IssueStockRequest(1L, 20, "ORDER");
 
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
-        when(stockEntryRepository.findFifoEntriesForUpdate(1L)).thenReturn(List.of(
+        when(stockEntryRepository.findFifoEntriesForUpdate(eq(1L), any(LocalDate.class))).thenReturn(List.of(
                 stockEntry(1L, 5, 5, LocalDate.now().plusDays(2)),
                 stockEntry(2L, 4, 4, LocalDate.now().plusDays(3))
         ));
@@ -159,7 +162,7 @@ class StockServiceTest {
         StockEntry usable = stockEntry(3L, 10, 10, LocalDate.now().plusDays(3));
 
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
-        when(stockEntryRepository.findFifoEntriesForUpdate(1L)).thenReturn(List.of(zero, nullQty, usable));
+        when(stockEntryRepository.findFifoEntriesForUpdate(eq(1L), any(LocalDate.class))).thenReturn(List.of(zero, nullQty, usable));
         when(stockEntryRepository.findByProductIdOrderByExpiryDateAscReceivedDateAscIdAsc(1L)).thenReturn(List.of(zero, nullQty, usable));
 
         IssueStockResponse result = stockService.issue(request);
@@ -178,7 +181,7 @@ class StockServiceTest {
         StockEntry second = stockEntry(2L, 10, 10, LocalDate.now().plusDays(5));
 
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
-        when(stockEntryRepository.findFifoEntriesForUpdate(1L)).thenReturn(List.of(first, second));
+        when(stockEntryRepository.findFifoEntriesForUpdate(eq(1L), any(LocalDate.class))).thenReturn(List.of(first, second));
         when(stockEntryRepository.findByProductIdOrderByExpiryDateAscReceivedDateAscIdAsc(1L)).thenReturn(List.of(first, second));
 
         IssueStockResponse result = stockService.issue(request);
@@ -192,15 +195,15 @@ class StockServiceTest {
     @Test
     void issueByBarcode_shouldResolveProductAndUseFifo() {
         Product product = product(1L);
-        IssueStockByBarcodeRequest request = new IssueStockByBarcodeRequest("5901", 3, "SCAN");
+        IssueStockByBarcodeRequest request = new IssueStockByBarcodeRequest("5900000000001", 3, "SCAN");
 
-        when(productRepository.findByBarcode("5901")).thenReturn(Optional.of(product));
+        when(productRepository.findByBarcode("5900000000001")).thenReturn(Optional.of(product));
         when(idempotencyRecordRepository.findByIdempotencyKey("scan-key")).thenReturn(Optional.of(completedRecord()));
 
         IssueStockResponse result = stockService.issueByBarcode(request, "scan-key");
 
         assertEquals(1L, result.productId());
-        verify(stockEntryRepository, never()).findFifoEntriesForUpdate(1L);
+        verify(stockEntryRepository, never()).findFifoEntriesForUpdate(eq(1L), any(LocalDate.class));
     }
 
     @Test
@@ -249,7 +252,7 @@ class StockServiceTest {
         free.setQuantityReserved(0);
 
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
-        when(stockEntryRepository.findFifoEntriesForUpdate(1L)).thenReturn(List.of(reserved, free));
+        when(stockEntryRepository.findFifoEntriesForUpdate(eq(1L), any(LocalDate.class))).thenReturn(List.of(reserved, free));
         when(stockEntryRepository.findByProductIdOrderByExpiryDateAscReceivedDateAscIdAsc(1L)).thenReturn(List.of(reserved, free));
 
         IssueStockResponse result = stockService.issue(request);
@@ -379,12 +382,12 @@ class StockServiceTest {
     @Test
     void issueByBatch_shouldIssueExactBatchAndCreateMovement() {
         Product product = product(1L);
-        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5901", "B-7", 4, "SCAN");
+        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5900000000001", "B-7", 4, "SCAN");
         StockEntry entry = stockEntry(7L, 10, 10, LocalDate.now().plusDays(5));
         entry.setBatchNo("B-7");
         entry.setQuantityReserved(2);
 
-        when(productRepository.findByBarcode("5901")).thenReturn(Optional.of(product));
+        when(productRepository.findByBarcode("5900000000001")).thenReturn(Optional.of(product));
         when(stockEntryRepository.findByProductIdAndBatchNo(1L, "B-7")).thenReturn(Optional.of(entry));
         when(stockEntryRepository.findByProductIdOrderByExpiryDateAscReceivedDateAscIdAsc(1L)).thenReturn(List.of(entry));
 
@@ -410,12 +413,12 @@ class StockServiceTest {
     @Test
     void issueByBatch_shouldMarkBatchDisposedWhenQuantityDropsToZero() {
         Product product = product(1L);
-        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5901", "B-7", 6, "WZ:1");
+        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5900000000001", "B-7", 6, "WZ:1");
         StockEntry entry = stockEntry(7L, 6, 6, LocalDate.now().plusDays(5));
         entry.setBatchNo("B-7");
         entry.setQuantityReserved(0);
 
-        when(productRepository.findByBarcode("5901")).thenReturn(Optional.of(product));
+        when(productRepository.findByBarcode("5900000000001")).thenReturn(Optional.of(product));
         when(stockEntryRepository.findByProductIdAndBatchNo(1L, "B-7")).thenReturn(Optional.of(entry));
         when(stockEntryRepository.findByProductIdOrderByExpiryDateAscReceivedDateAscIdAsc(1L)).thenReturn(List.of(entry));
 
@@ -429,12 +432,12 @@ class StockServiceTest {
     @Test
     void issueByBatch_shouldRejectInsufficientAvailableQuantity() {
         Product product = product(1L);
-        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5901", "B-7", 6, "SCAN");
+        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5900000000001", "B-7", 6, "SCAN");
         StockEntry entry = stockEntry(7L, 10, 10, LocalDate.now().plusDays(5));
         entry.setBatchNo("B-7");
         entry.setQuantityReserved(5);
 
-        when(productRepository.findByBarcode("5901")).thenReturn(Optional.of(product));
+        when(productRepository.findByBarcode("5900000000001")).thenReturn(Optional.of(product));
         when(stockEntryRepository.findByProductIdAndBatchNo(1L, "B-7")).thenReturn(Optional.of(entry));
 
         assertThrows(InsufficientStockException.class, () -> stockService.issueByBatch(request, "batch-key"));
@@ -443,11 +446,27 @@ class StockServiceTest {
     }
 
     @Test
+    void issueByBatch_shouldRejectExpiredBatch() {
+        Product product = product(1L);
+        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5900000000001", "B-7", 1, "SCAN");
+        StockEntry entry = stockEntry(7L, 10, 10, LocalDate.of(2026, 5, 1));
+        entry.setBatchNo("B-7");
+        entry.setQuantityReserved(0);
+
+        when(productRepository.findByBarcode("5900000000001")).thenReturn(Optional.of(product));
+        when(stockEntryRepository.findByProductIdAndBatchNo(1L, "B-7")).thenReturn(Optional.of(entry));
+
+        assertThrows(ConflictException.class, () -> stockService.issueByBatch(request, "batch-key"));
+        assertEquals(10, entry.getQuantityCurrent());
+        verify(stockMovementRepository, never()).save(any(StockMovement.class));
+    }
+
+    @Test
     void issueByBatch_shouldThrowWhenBatchDoesNotExistForProduct() {
         Product product = product(1L);
-        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5901", "MISSING", 1, "SCAN");
+        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5900000000001", "MISSING", 1, "SCAN");
 
-        when(productRepository.findByBarcode("5901")).thenReturn(Optional.of(product));
+        when(productRepository.findByBarcode("5900000000001")).thenReturn(Optional.of(product));
         when(stockEntryRepository.findByProductIdAndBatchNo(1L, "MISSING")).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> stockService.issueByBatch(request, "batch-key"));
@@ -482,7 +501,7 @@ class StockServiceTest {
         p.setName("Mleko");
         p.setCategory(c);
         p.setUnit(UnitType.SZT);
-        p.setBarcode("5901");
+        p.setBarcode("5900000000001");
         p.setMinStockLevel(5);
         p.setActive(true);
         return p;
@@ -544,6 +563,7 @@ class StockServiceTest {
     private IdempotencyRecord completedRecord() {
         IdempotencyRecord record = new IdempotencyRecord();
         record.setIdempotencyKey("scan-key");
+        record.setOperationType("STOCK_ISSUE");
         record.setRequestHash("5673ad8f6ae6ac16aa1153c3aff52cc1f8956c098664e8776c27244b668e6acc");
         record.setStatus(IdempotencyRecord.STATUS_COMPLETED);
         record.setOperationId("op-1");

@@ -15,5 +15,10 @@ public record ProductResponse(
         Integer quantityReserved,
         Integer quantityAvailable,
         Boolean active,
+        Long defaultLocationId,
+        String defaultLocationCode,
+        Integer itemWidthCm,
+        Integer itemLengthCm,
+        Integer itemAreaCm2,
         LocalDateTime createdAt
 ) {}

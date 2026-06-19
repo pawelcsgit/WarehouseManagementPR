@@ -61,16 +61,6 @@ public class DictionaryController {
         return dictionaryService.getCustomerReturnQualities();
     }
 
-    @GetMapping("/invoice-statuses")
-    public List<DictionaryItemResponse> invoiceStatuses() {
-        return dictionaryService.getInvoiceStatuses();
-    }
-
-    @GetMapping("/payment-methods")
-    public List<DictionaryItemResponse> paymentMethods() {
-        return dictionaryService.getPaymentMethods();
-    }
-
     @GetMapping("/quality-inspection-statuses")
     public List<DictionaryItemResponse> qualityInspectionStatuses() {
         return dictionaryService.getQualityInspectionStatuses();

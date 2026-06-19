@@ -79,7 +79,7 @@ class WarehouseDocumentServiceTest {
 
     @Test
     void create_shouldResolveProductByBarcodeAndCreateDraftDocument() {
-        Product product = product(1L, "5901");
+        Product product = product(1L, "5900000000001");
         WarehouseLocation target = location(10L, "A-01-01");
         CreateWarehouseDocumentRequest request = new CreateWarehouseDocumentRequest(
                 WarehouseDocumentType.PZ,
@@ -89,7 +89,7 @@ class WarehouseDocumentServiceTest {
                 "pierwsza dostawa",
                 List.of(new CreateWarehouseDocumentItemRequest(
                         null,
-                        " 5901 ",
+                        " 5900000000001 ",
                         null,
                         "B-1",
                         12,
@@ -101,7 +101,7 @@ class WarehouseDocumentServiceTest {
         );
 
         when(locationRepository.findById(10L)).thenReturn(Optional.of(target));
-        when(productRepository.findByBarcode("5901")).thenReturn(Optional.of(product));
+        when(productRepository.findByBarcode("5900000000001")).thenReturn(Optional.of(product));
         when(documentRepository.save(any(WarehouseDocument.class))).thenAnswer(invocation -> {
             WarehouseDocument document = invocation.getArgument(0);
             document.setId(99L);
@@ -117,14 +117,14 @@ class WarehouseDocumentServiceTest {
         assertEquals("Dostawca ABC", result.counterparty());
         assertEquals(1, result.items().size());
         assertEquals(1L, result.items().get(0).productId());
-        assertEquals("5901", result.items().get(0).barcode());
+        assertEquals("5900000000001", result.items().get(0).barcode());
     }
 
     @Test
     void completePz_shouldReceiveStockAndMoveItToTargetLocation() {
         WarehouseDocument document = document(WarehouseDocumentType.PZ, WarehouseDocumentStatus.DRAFT);
         document.setTargetLocation(location(10L, "A-01-01"));
-        WarehouseDocumentItem item = item(product(1L, "5901"), 12);
+        WarehouseDocumentItem item = item(product(1L, "5900000000001"), 12);
         item.setBatchNo("B-1");
         item.setExpiryDate(LocalDate.of(2026, 6, 1));
         item.setPurchasePrice(new BigDecimal("3.50"));
@@ -154,7 +154,7 @@ class WarehouseDocumentServiceTest {
     @Test
     void completeWz_shouldIssueExactBatchWhenBatchNoIsPresent() {
         WarehouseDocument document = document(WarehouseDocumentType.WZ, WarehouseDocumentStatus.DRAFT);
-        WarehouseDocumentItem item = item(product(1L, "5901"), 5);
+        WarehouseDocumentItem item = item(product(1L, "5900000000001"), 5);
         item.setId(20L);
         item.setBatchNo("B-20");
         document.addItem(item);
@@ -165,7 +165,7 @@ class WarehouseDocumentServiceTest {
 
         ArgumentCaptor<IssueStockByBatchRequest> captor = ArgumentCaptor.forClass(IssueStockByBatchRequest.class);
         verify(stockService).issueByBatch(captor.capture(), org.mockito.Mockito.eq("WZ-20260512120000-20"));
-        assertEquals("5901", captor.getValue().barcode());
+        assertEquals("5900000000001", captor.getValue().barcode());
         assertEquals("B-20", captor.getValue().batchNo());
         assertEquals(5, captor.getValue().quantity());
         assertEquals("WZ:WZ-20260512120000", captor.getValue().reason());
@@ -175,7 +175,7 @@ class WarehouseDocumentServiceTest {
     @Test
     void completeWz_shouldUseFifoIssueWhenBatchNoIsMissing() {
         WarehouseDocument document = document(WarehouseDocumentType.WZ, WarehouseDocumentStatus.DRAFT);
-        WarehouseDocumentItem item = item(product(1L, "5901"), 5);
+        WarehouseDocumentItem item = item(product(1L, "5900000000001"), 5);
         document.addItem(item);
 
         when(documentRepository.findById(1L)).thenReturn(Optional.of(document));
@@ -194,7 +194,7 @@ class WarehouseDocumentServiceTest {
     void completeMm_shouldMoveStockEntryToTargetLocation() {
         WarehouseDocument document = document(WarehouseDocumentType.MM, WarehouseDocumentStatus.DRAFT);
         document.setTargetLocation(location(30L, "B-01-01"));
-        StockEntry entry = stockEntry(200L, product(1L, "5901"));
+        StockEntry entry = stockEntry(200L, product(1L, "5900000000001"));
         WarehouseDocumentItem item = item(entry.getProduct(), 1);
         item.setStockEntry(entry);
         document.addItem(item);
@@ -213,7 +213,7 @@ class WarehouseDocumentServiceTest {
     void completeMm_shouldRejectItemWithoutStockEntry() {
         WarehouseDocument document = document(WarehouseDocumentType.MM, WarehouseDocumentStatus.DRAFT);
         document.setTargetLocation(location(30L, "B-01-01"));
-        document.addItem(item(product(1L, "5901"), 1));
+        document.addItem(item(product(1L, "5900000000001"), 1));
 
         when(documentRepository.findById(1L)).thenReturn(Optional.of(document));
 

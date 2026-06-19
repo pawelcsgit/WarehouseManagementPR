@@ -7,12 +7,15 @@ import com.project.warehouse.stock.dto.IssueStockByBatchRequest;
 import com.project.warehouse.stock.dto.IssueStockResponse;
 import com.project.warehouse.stock.dto.ReceiveStockRequest;
 import com.project.warehouse.stock.dto.ReceiveStockByBarcodeRequest;
+import com.project.warehouse.stock.dto.ReceiveStockExcelImportResultResponse;
 import com.project.warehouse.stock.dto.StockEntryResponse;
 import com.project.warehouse.stock.dto.StockEntryTimelineEventResponse;
 import com.project.warehouse.stock.dto.StockMovementResponse;
 import com.project.warehouse.stock.dto.MoveStockEntryLocationRequest;
+import com.project.warehouse.stock.application.StockExcelReceiveService;
 import com.project.warehouse.stock.domain.BatchStatus;
 import com.project.warehouse.stock.domain.MovementType;
+import com.project.warehouse.stock.application.StockReceiveTemplateService;
 import com.project.warehouse.stock.application.StockService;
 import org.springdoc.core.annotations.ParameterObject;
 import jakarta.validation.Valid;
@@ -22,7 +25,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.SortDefault;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,10 +40,18 @@ import org.springframework.security.access.prepost.PreAuthorize;
 @RequestMapping("/api/stock")
 public class StockController {
 
-    private final StockService stockService;
+    private static final String XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    public StockController(StockService stockService) {
+    private final StockService stockService;
+    private final StockExcelReceiveService stockExcelReceiveService;
+    private final StockReceiveTemplateService stockReceiveTemplateService;
+
+    public StockController(StockService stockService,
+                           StockExcelReceiveService stockExcelReceiveService,
+                           StockReceiveTemplateService stockReceiveTemplateService) {
         this.stockService = stockService;
+        this.stockExcelReceiveService = stockExcelReceiveService;
+        this.stockReceiveTemplateService = stockReceiveTemplateService;
     }
 
     @PostMapping("/receive")
@@ -49,6 +64,23 @@ public class StockController {
     @PreAuthorize(SecurityExpressions.OPERATOR)
     public StockEntryResponse receiveByBarcode(@Valid @RequestBody ReceiveStockByBarcodeRequest request) {
         return stockService.receiveByBarcode(request);
+    }
+
+    @PostMapping(value = "/receive/excel", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize(SecurityExpressions.OPERATOR)
+    public ReceiveStockExcelImportResultResponse receiveExcel(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestParam("file") MultipartFile file) {
+        return stockExcelReceiveService.importDeliveries(file, idempotencyKey);
+    }
+
+    @GetMapping(value = "/receive/template", produces = XLSX_MEDIA_TYPE)
+    @PreAuthorize(SecurityExpressions.OPERATOR)
+    public ResponseEntity<byte[]> receiveTemplate() {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=stock-receive-template.xlsx")
+                .contentType(MediaType.parseMediaType(XLSX_MEDIA_TYPE))
+                .body(stockReceiveTemplateService.generateTemplate());
     }
 
     @GetMapping("/entries")

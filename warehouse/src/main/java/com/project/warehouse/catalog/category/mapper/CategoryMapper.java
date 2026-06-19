@@ -16,11 +16,6 @@ public final class CategoryMapper {
         return category;
     }
 
-    public static void updateEntity(Category category, CreateCategoryRequest request) {
-        category.setName(request.name());
-        category.setCode(request.code());
-    }
-
     public static CategoryResponse toResponse(Category category) {
         return new CategoryResponse(
                 category.getId(),

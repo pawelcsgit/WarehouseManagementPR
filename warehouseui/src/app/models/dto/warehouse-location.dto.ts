@@ -11,6 +11,8 @@ export interface CreateWarehouseLocationRequestDto {
   shelf?: string | null;
   bin?: string | null;
   capacityQuantity?: number | null;
+  widthCm?: number | null;
+  lengthCm?: number | null;
   blocked?: boolean | null;
   blockedReason?: string | null;
 }
@@ -26,10 +28,16 @@ export interface WarehouseLocationResponseDto {
   rack: string | null;
   shelf: string | null;
   bin: string | null;
+  widthCm: number | null;
+  lengthCm: number | null;
+  capacityAreaCm2: number | null;
   capacityQuantity: number | null;
   usedQuantity: number;
   reservedQuantity: number;
   availableQuantity: number | null;
+  usedAreaCm2: number;
+  reservedAreaCm2: number;
+  availableAreaCm2: number | null;
   occupancyPercent: number | null;
   blocked: boolean;
   blockedReason: string | null;
@@ -45,6 +53,8 @@ export interface GenerateWarehouseLayoutRequestDto {
   shelvesPerRack: number;
   binsPerShelf: number;
   capacityQuantity?: number | null;
+  widthCm?: number | null;
+  lengthCm?: number | null;
   active?: boolean | null;
 }
 

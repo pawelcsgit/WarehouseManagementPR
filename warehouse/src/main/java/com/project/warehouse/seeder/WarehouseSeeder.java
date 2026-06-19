@@ -55,6 +55,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -104,11 +105,11 @@ public class WarehouseSeeder implements CommandLineRunner {
     @Value("${warehouse.seed.specialist.password:}")
     private String specialistPassword;
 
-    @Value("${warehouse.seed.viewer.username:}")
-    private String viewerUsername;
+    @Value("${warehouse.seed.client.username:}")
+    private String clientUsername;
 
-    @Value("${warehouse.seed.viewer.password:}")
-    private String viewerPassword;
+    @Value("${warehouse.seed.client.password:}")
+    private String clientPassword;
 
     public WarehouseSeeder(CategoryRepository categoryRepository,
                            ProductRepository productRepository,
@@ -158,34 +159,36 @@ public class WarehouseSeeder implements CommandLineRunner {
         Category nabial = ensureCategory("NAB", "Nabial");
         Category mieso = ensureCategory("MIE", "Mieso");
 
-        ensureProduct("5900000000001", "Mleko 2% 1L", nabial, UnitType.L, 20);
-        ensureProduct("5900000000002", "Ser Gouda", nabial, UnitType.KG, 8);
-        ensureProduct("5900000000003", "Jogurt naturalny 400g", nabial, UnitType.SZT, 30);
-        ensureProduct("5900000000004", "Twarog poltlusty 250g", nabial, UnitType.SZT, 20);
-        ensureProduct("5900000000005", "Maslo extra 200g", nabial, UnitType.SZT, 25);
-        ensureProduct("5900000000011", "Kefir naturalny 500ml", nabial, UnitType.SZT, 18);
-        ensureProduct("5900000000012", "Smietana 18% 400g", nabial, UnitType.SZT, 16);
-        ensureProduct("5900000000013", "Mozzarella 125g", nabial, UnitType.SZT, 15);
+        ensureProduct("5900000000001", "Mleko 2% 1L", nabial, UnitType.L, 20, 20, 10);
+        ensureProduct("5900000000002", "Ser Gouda", nabial, UnitType.KG, 8, 30, 20);
+        ensureProduct("5900000000003", "Jogurt naturalny 400g", nabial, UnitType.SZT, 30, 12, 12);
+        ensureProduct("5900000000004", "Twarog poltlusty 250g", nabial, UnitType.SZT, 20, 14, 10);
+        ensureProduct("5900000000005", "Maslo extra 200g", nabial, UnitType.SZT, 25, 12, 8);
+        ensureProduct("5900000000011", "Kefir naturalny 500ml", nabial, UnitType.SZT, 18, 12, 12);
+        ensureProduct("5900000000012", "Smietana 18% 400g", nabial, UnitType.SZT, 16, 12, 12);
+        ensureProduct("5900000000013", "Mozzarella 125g", nabial, UnitType.SZT, 15, 10, 10);
 
-        ensureProduct("5900000000006", "Wolowina rostbef", mieso, UnitType.KG, 10);
-        ensureProduct("5900000000007", "Kurczak filet", mieso, UnitType.KG, 15);
-        ensureProduct("5900000000008", "Wieprzowina schab", mieso, UnitType.KG, 12);
-        ensureProduct("5900000000009", "Indyk filet", mieso, UnitType.KG, 10);
-        ensureProduct("5900000000010", "Kielbasa slaska", mieso, UnitType.KG, 14);
-        ensureProduct("5900000000014", "Boczek wedzony", mieso, UnitType.KG, 8);
-        ensureProduct("5900000000015", "Mieso mielone wolowe", mieso, UnitType.KG, 12);
-        ensureProduct("5900000000016", "Szynka wieprzowa", mieso, UnitType.KG, 10);
+        ensureProduct("5900000000006", "Wolowina rostbef", mieso, UnitType.KG, 10, 50, 50);
+        ensureProduct("5900000000007", "Kurczak filet", mieso, UnitType.KG, 15, 40, 40);
+        ensureProduct("5900000000008", "Wieprzowina schab", mieso, UnitType.KG, 12, 45, 40);
+        ensureProduct("5900000000009", "Indyk filet", mieso, UnitType.KG, 10, 40, 40);
+        ensureProduct("5900000000010", "Kielbasa slaska", mieso, UnitType.KG, 14, 35, 20);
+        ensureProduct("5900000000014", "Boczek wedzony", mieso, UnitType.KG, 8, 50, 50);
+        ensureProduct("5900000000015", "Mieso mielone wolowe", mieso, UnitType.KG, 12, 35, 30);
+        ensureProduct("5900000000016", "Szynka wieprzowa", mieso, UnitType.KG, 10, 45, 40);
 
         seedLocations();
+        assignSeedProductsToSingleColdLocations();
         seedDeliveries();
         seedDemoProcesses();
 
+        migrateViewerRoleToClient();
         Map<String, Role> roles = ensurePredefinedRoles();
         Role adminRole = roles.get(PredefinedRole.ADMIN.name());
         ensureAdminUser(adminRole);
         ensureSeedUser(workerUsername, workerPassword, roles.get(PredefinedRole.WAREHOUSE_WORKER.name()), "worker");
         ensureSeedUser(specialistUsername, specialistPassword, roles.get(PredefinedRole.WAREHOUSE_SPECIALIST.name()), "specialist");
-        ensureSeedUser(viewerUsername, viewerPassword, roles.get(PredefinedRole.VIEWER.name()), "viewer");
+        ensureSeedUser(clientUsername, clientPassword, roles.get(PredefinedRole.CLIENT.name()), "client");
 
         log.info("WarehouseSeeder completed.");
     }
@@ -204,8 +207,23 @@ public class WarehouseSeeder implements CommandLineRunner {
                                String name,
                                Category category,
                                UnitType unit,
-                               int minStockLevel) {
-        if (productRepository.existsByBarcode(barcode)) {
+                               int minStockLevel,
+                               int itemWidthCm,
+                               int itemLengthCm) {
+        Product existing = productRepository.findByBarcode(barcode).orElse(null);
+        if (existing != null) {
+            boolean changed = false;
+            if (existing.getItemWidthCm() == null) {
+                existing.setItemWidthCm(itemWidthCm);
+                changed = true;
+            }
+            if (existing.getItemLengthCm() == null) {
+                existing.setItemLengthCm(itemLengthCm);
+                changed = true;
+            }
+            if (changed) {
+                productRepository.save(existing);
+            }
             return;
         }
 
@@ -215,16 +233,104 @@ public class WarehouseSeeder implements CommandLineRunner {
         product.setCategory(category);
         product.setUnit(unit);
         product.setMinStockLevel(minStockLevel);
+        product.setItemWidthCm(itemWidthCm);
+        product.setItemLengthCm(itemLengthCm);
         product.setActive(true);
         productRepository.save(product);
     }
 
     private void seedLocations() {
-        ensureLocation("REC-01", "Rampa przyjec", "RECEIVING", WarehouseLocationType.RECEIVING, "REC", "01", null, null, 500, false);
-        ensureLocation("PICK-NAB-01", "Kompletacja nabial", "COLD", WarehouseLocationType.PICKING, "A", "01", "01", "01", 300, false);
-        ensureLocation("PICK-MIE-01", "Kompletacja mieso", "COLD", WarehouseLocationType.PICKING, "B", "01", "01", "01", 250, false);
-        ensureLocation("BULK-NAB-01", "Zapas nabial", "COLD", WarehouseLocationType.BULK, "A", "02", "01", "01", 800, false);
-        ensureLocation("QUAR-01", "Kwarantanna jakosci", "QUALITY", WarehouseLocationType.QUARANTINE, "Q", "01", null, null, 200, false);
+        ensureLocation("REC-01", "Rampa przyjec", "RECEIVING", WarehouseLocationType.RECEIVING, "REC", "01", null, null, 500, null, null, false);
+        ensureLocation("PICK-NAB-01", "Kompletacja nabial", "COLD", WarehouseLocationType.PICKING, "A", "01", "01", "01", 300, 1000, 100, false);
+        ensureLocation("PICK-MIE-01", "Kompletacja mieso", "COLD", WarehouseLocationType.PICKING, "B", "01", "01", "01", 250, 1000, 100, false);
+        ensureLocation("BULK-NAB-01", "Zapas nabial", "COLD", WarehouseLocationType.BULK, "A", "02", "01", "01", 800, 1000, 100, false);
+        ensureLocation("QUAR-01", "Kwarantanna jakosci", "QUALITY", WarehouseLocationType.QUARANTINE, "Q", "01", null, null, 200, null, null, false);
+
+        for (int rackNo = 1; rackNo <= 10; rackNo++) {
+            for (int shelfNo = 1; shelfNo <= 5; shelfNo++) {
+                String rack = "R" + String.format("%02d", rackNo);
+                String shelf = "S" + String.format("%02d", shelfNo);
+                ensureLocation(
+                        "BULK-" + rack + "-" + shelf,
+                        "Regal " + rack + " polka " + shelf,
+                        "STORAGE",
+                        WarehouseLocationType.BULK,
+                        "A01",
+                        rack,
+                        shelf,
+                        null,
+                        null,
+                        1000,
+                        100,
+                        false
+                );
+            }
+        }
+
+        for (int rackNo = 1; rackNo <= 10; rackNo++) {
+            for (int shelfNo = 1; shelfNo <= 5; shelfNo++) {
+                String rack = "R" + String.format("%02d", rackNo);
+                String shelf = "S" + String.format("%02d", shelfNo);
+                boolean singleCold = rackNo <= 4;
+                ensureLocation(
+                        "SINGLE-" + rack + "-" + shelf,
+                        (singleCold ? "Single Cold" : "Single") + " regal " + rack + " polka " + shelf,
+                        singleCold ? "SINGLE_COLD" : "SINGLE",
+                        WarehouseLocationType.SINGLE,
+                        "S01",
+                        rack,
+                        shelf,
+                        null,
+                        null,
+                        1000,
+                        100,
+                        false
+                );
+            }
+        }
+    }
+
+    private void assignSeedProductsToSingleColdLocations() {
+        List<String> barcodes = List.of(
+                "5900000000001",
+                "5900000000002",
+                "5900000000003",
+                "5900000000004",
+                "5900000000005",
+                "5900000000011",
+                "5900000000012",
+                "5900000000013",
+                "5900000000006",
+                "5900000000007",
+                "5900000000008",
+                "5900000000009",
+                "5900000000010",
+                "5900000000014",
+                "5900000000015",
+                "5900000000016"
+        );
+
+        for (int index = 0; index < barcodes.size(); index++) {
+            Product product = productRepository.findByBarcode(barcodes.get(index)).orElse(null);
+            if (product == null) {
+                continue;
+            }
+
+            int rackNo = (index / 5) + 1;
+            int shelfNo = (index % 5) + 1;
+            String locationCode = "SINGLE-R" + String.format("%02d", rackNo) + "-S" + String.format("%02d", shelfNo);
+            WarehouseLocation location = locationRepository.findByCodeIgnoreCase(locationCode).orElse(null);
+            if (location == null) {
+                log.warn("Skipping default location assignment. Location not found: {}", locationCode);
+                continue;
+            }
+
+            Long currentLocationId = product.getDefaultLocation() == null ? null : product.getDefaultLocation().getId();
+            if (!Objects.equals(currentLocationId, location.getId())) {
+                product.setDefaultLocation(location);
+                productRepository.save(product);
+            }
+        }
     }
 
     private WarehouseLocation ensureLocation(String code,
@@ -237,7 +343,70 @@ public class WarehouseSeeder implements CommandLineRunner {
                                              String bin,
                                              int capacityQuantity,
                                              boolean blocked) {
+        return ensureLocation(code, name, zone, type, aisle, rack, shelf, bin, capacityQuantity, null, null, blocked);
+    }
+
+    private WarehouseLocation ensureLocation(String code,
+                                             String name,
+                                             String zone,
+                                             WarehouseLocationType type,
+                                             String aisle,
+                                             String rack,
+                                             String shelf,
+                                             String bin,
+                                             Integer capacityQuantity,
+                                             Integer widthCm,
+                                             Integer lengthCm,
+                                             boolean blocked) {
         return locationRepository.findByCodeIgnoreCase(code)
+                .map(location -> {
+                    boolean changed = false;
+                    if (!Objects.equals(location.getName(), name)) {
+                        location.setName(name);
+                        changed = true;
+                    }
+                    if (!Objects.equals(location.getZone(), zone)) {
+                        location.setZone(zone);
+                        changed = true;
+                    }
+                    if (!Objects.equals(location.getType(), type)) {
+                        location.setType(type);
+                        changed = true;
+                    }
+                    if (!Objects.equals(location.getAisle(), aisle)) {
+                        location.setAisle(aisle);
+                        changed = true;
+                    }
+                    if (!Objects.equals(location.getRack(), rack)) {
+                        location.setRack(rack);
+                        changed = true;
+                    }
+                    if (!Objects.equals(location.getShelf(), shelf)) {
+                        location.setShelf(shelf);
+                        changed = true;
+                    }
+                    if (!Objects.equals(location.getBin(), bin)) {
+                        location.setBin(bin);
+                        changed = true;
+                    }
+                    if (!Objects.equals(location.getCapacityQuantity(), capacityQuantity)) {
+                        location.setCapacityQuantity(capacityQuantity);
+                        changed = true;
+                    }
+                    if (location.getWidthCm() == null && widthCm != null) {
+                        location.setWidthCm(widthCm);
+                        changed = true;
+                    }
+                    if (location.getLengthCm() == null && lengthCm != null) {
+                        location.setLengthCm(lengthCm);
+                        changed = true;
+                    }
+                    if (!Objects.equals(location.getBlocked(), blocked)) {
+                        location.setBlocked(blocked);
+                        changed = true;
+                    }
+                    return changed ? locationRepository.save(location) : location;
+                })
                 .orElseGet(() -> {
                     WarehouseLocation location = new WarehouseLocation();
                     location.setCode(code);
@@ -249,6 +418,8 @@ public class WarehouseSeeder implements CommandLineRunner {
                     location.setShelf(shelf);
                     location.setBin(bin);
                     location.setCapacityQuantity(capacityQuantity);
+                    location.setWidthCm(widthCm);
+                    location.setLengthCm(lengthCm);
                     location.setActive(true);
                     location.setBlocked(blocked);
                     return locationRepository.save(location);
@@ -290,7 +461,15 @@ public class WarehouseSeeder implements CommandLineRunner {
             return;
         }
 
-        if (stockEntryRepository.existsByProductIdAndBatchNo(product.getId(), batchNo)) {
+        StockEntry existing = stockEntryRepository.findByProductIdAndBatchNo(product.getId(), batchNo).orElse(null);
+        if (existing != null) {
+            WarehouseLocation targetLocation = resolveSeedDeliveryLocation(product, locationCode);
+            Long currentLocationId = existing.getLocation() == null ? null : existing.getLocation().getId();
+            Long targetLocationId = targetLocation == null ? null : targetLocation.getId();
+            if (!Objects.equals(currentLocationId, targetLocationId)) {
+                existing.setLocation(targetLocation);
+                stockEntryRepository.save(existing);
+            }
             return;
         }
 
@@ -304,9 +483,16 @@ public class WarehouseSeeder implements CommandLineRunner {
         entry.setExpiryDate(expiryDate);
         entry.setReceivedDate(receivedDate);
         entry.setSupplier(supplier);
-        entry.setLocation(locationRepository.findByCodeIgnoreCase(locationCode).orElse(null));
+        entry.setLocation(resolveSeedDeliveryLocation(product, locationCode));
         entry.setPurchasePrice(new BigDecimal(purchasePrice));
         stockEntryRepository.save(entry);
+    }
+
+    private WarehouseLocation resolveSeedDeliveryLocation(Product product, String fallbackLocationCode) {
+        if (product.getDefaultLocation() != null) {
+            return product.getDefaultLocation();
+        }
+        return locationRepository.findByCodeIgnoreCase(fallbackLocationCode).orElse(null);
     }
 
     private void seedDemoProcesses() {
@@ -455,6 +641,19 @@ public class WarehouseSeeder implements CommandLineRunner {
         return PredefinedRole.names().stream()
                 .map(this::ensureRole)
                 .collect(Collectors.toMap(Role::getName, Function.identity()));
+    }
+
+    private void migrateViewerRoleToClient() {
+        boolean clientExists = roleRepository.existsByName(PredefinedRole.CLIENT.name());
+        if (clientExists) {
+            return;
+        }
+
+        roleRepository.findByName("VIEWER").ifPresent(role -> {
+            role.setName(PredefinedRole.CLIENT.name());
+            roleRepository.save(role);
+            log.info("Migrated role VIEWER to CLIENT");
+        });
     }
 
     private Role ensureRole(String roleName) {

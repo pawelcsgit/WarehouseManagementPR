@@ -4,7 +4,6 @@ export * from './actuator-api.service';
 export * from './alert-api.service';
 export * from '../../identity/auth/auth-api.service';
 export * from './category-api.service';
-export * from './data-exchange-api.service';
 export * from './dictionary-api.service';
 export * from './order-api.service';
 export * from './product-api.service';
@@ -12,8 +11,6 @@ export * from './report-api.service';
 export * from './role-api.service';
 export * from './stock-api.service';
 export * from '../../identity/users/user-api.service';
-
-export * from './invoice-api.service';
 
 export * from './supplier-api.service';
 export * from './warehouse-location-api.service';
@@ -32,3 +29,4 @@ export * from './putaway-task-api.service';
 export * from './pick-task-api.service';
 
 export * from './disposal-api.service';
+export * from './delivery-api.service';

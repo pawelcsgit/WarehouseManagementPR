@@ -74,7 +74,7 @@ interface ExpiringBatchRow {
                     <td class="mono">{{ batch.expiryDate }}</td>
                     <td>
                       <span class="badge badge-warn">
-                        Wygasa za {{ batch.daysLeft }} dni
+                        {{ expiryStatusLabel(batch.daysLeft) }}
                       </span>
                     </td>
                   </tr>
@@ -148,6 +148,13 @@ export class DashboardViewComponent implements OnInit {
 
   private onlyDate(date: Date): Date {
     return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  }
+
+  expiryStatusLabel(daysLeft: number): string {
+    if (daysLeft <= 0) {
+      return 'Wygasa za mniej niz dzien';
+    }
+    return `Wygasa za ${daysLeft} dni`;
   }
 
   private daysBetween(start: Date, end: Date): number {

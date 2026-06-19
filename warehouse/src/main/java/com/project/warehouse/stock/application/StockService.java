@@ -22,19 +22,19 @@ import com.project.warehouse.stock.mapper.StockEntryMapper;
 import com.project.warehouse.stock.mapper.StockMovementMapper;
 import com.project.warehouse.stock.domain.BatchStatus;
 import com.project.warehouse.orders.customer.domain.CustomerOrderReservation;
-import com.project.warehouse.stock.domain.IdempotencyRecord;
+import com.project.warehouse.shared.idempotency.domain.IdempotencyRecord;
 import com.project.warehouse.stock.domain.MovementType;
 import com.project.warehouse.catalog.product.domain.Product;
+import com.project.warehouse.catalog.supplier.application.SupplierResolverService;
 import com.project.warehouse.stock.domain.StockEntry;
 import com.project.warehouse.stock.domain.StockMovement;
 import com.project.warehouse.catalog.supplier.domain.Supplier;
 import com.project.warehouse.location.domain.WarehouseLocation;
 import com.project.warehouse.orders.customer.infrastructure.CustomerOrderReservationRepository;
-import com.project.warehouse.stock.infrastructure.IdempotencyRecordRepository;
+import com.project.warehouse.shared.idempotency.infrastructure.IdempotencyRecordRepository;
 import com.project.warehouse.catalog.product.infrastructure.ProductRepository;
 import com.project.warehouse.stock.infrastructure.StockEntryRepository;
 import com.project.warehouse.stock.infrastructure.StockMovementRepository;
-import com.project.warehouse.catalog.supplier.infrastructure.SupplierRepository;
 import com.project.warehouse.location.infrastructure.WarehouseLocationRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -61,7 +61,7 @@ public class StockService {
     private final ProductRepository productRepository;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
     private final TimeService timeService;
-    private final SupplierRepository supplierRepository;
+    private final SupplierResolverService supplierResolverService;
     private final WarehouseLocationRepository locationRepository;
     private final PutawayTaskService putawayTaskService;
     private final WarehouseLocationCapacityService capacityService;
@@ -72,7 +72,7 @@ public class StockService {
                         ProductRepository productRepository,
                         IdempotencyRecordRepository idempotencyRecordRepository,
                         TimeService timeService,
-                        SupplierRepository supplierRepository,
+                        SupplierResolverService supplierResolverService,
                         WarehouseLocationRepository locationRepository,
                         PutawayTaskService putawayTaskService,
                         WarehouseLocationCapacityService capacityService) {
@@ -82,7 +82,7 @@ public class StockService {
         this.productRepository = productRepository;
         this.idempotencyRecordRepository = idempotencyRecordRepository;
         this.timeService = timeService;
-        this.supplierRepository = supplierRepository;
+        this.supplierResolverService = supplierResolverService;
         this.locationRepository = locationRepository;
         this.putawayTaskService = putawayTaskService;
         this.capacityService = capacityService;
@@ -98,6 +98,7 @@ public class StockService {
         if (entry.getReceivedDate() == null) {
             entry.setReceivedDate(timeService.nowDate());
         }
+        applyDefaultLocation(entry, product);
         StockEntry savedEntry = stockEntryRepository.save(entry);
 
         StockMovement movement = new StockMovement();
@@ -112,6 +113,14 @@ public class StockService {
         putawayTaskService.createForReceivedEntry(savedEntry);
 
         return StockEntryMapper.toResponse(savedEntry);
+    }
+
+    private void applyDefaultLocation(StockEntry entry, Product product) {
+        if (entry.getLocation() != null || product.getDefaultLocation() == null) {
+            return;
+        }
+        capacityService.validateCanStore(product.getDefaultLocation(), entry);
+        entry.setLocation(product.getDefaultLocation());
     }
 
     @Transactional
@@ -129,16 +138,6 @@ public class StockService {
                 request.purchasePrice()
         );
         return receive(receiveRequest);
-    }
-
-    public List<StockEntryResponse> getEntries(Long productId) {
-        List<StockEntry> entries = (productId == null)
-                ? stockEntryRepository.findAllByOrderByExpiryDateAscReceivedDateAscIdAsc()
-                : stockEntryRepository.findByProductIdOrderByExpiryDateAscReceivedDateAscIdAsc(productId);
-
-        return entries.stream()
-                .map(StockEntryMapper::toResponse)
-                .toList();
     }
 
     public Page<StockEntryResponse> getEntries(Long productId, Long supplierId, Long locationId, BatchStatus status, Pageable pageable) {
@@ -163,9 +162,9 @@ public class StockService {
         String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
         String requestHash = hashIssueRequest(request);
 
-        IdempotencyRecord idempotencyRecord = findOrCreateIssueRecord(normalizedKey, requestHash);
+        IdempotencyRecord idempotencyRecord = findOrCreateIssueRecord(normalizedKey, "STOCK_ISSUE", requestHash);
         if (IdempotencyRecord.STATUS_COMPLETED.equals(idempotencyRecord.getStatus())) {
-            validateIdempotentRequest(idempotencyRecord, requestHash);
+            validateIdempotentRequest(idempotencyRecord, "STOCK_ISSUE", requestHash);
             return toIssueResponse(idempotencyRecord);
         }
 
@@ -182,17 +181,27 @@ public class StockService {
 
     @Transactional
     public IssueStockResponse issueByBatch(IssueStockByBatchRequest request, String idempotencyKey) {
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+        String requestHash = hashIssueByBatchRequest(request);
+        IdempotencyRecord idempotencyRecord = findOrCreateIssueRecord(normalizedKey, "STOCK_ISSUE_BATCH", requestHash);
+        if (IdempotencyRecord.STATUS_COMPLETED.equals(idempotencyRecord.getStatus())) {
+            validateIdempotentRequest(idempotencyRecord, "STOCK_ISSUE_BATCH", requestHash);
+            return toIssueResponse(idempotencyRecord);
+        }
+
         Product product = productRepository.findByBarcode(request.barcode())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found for barcode: " + request.barcode()));
         StockEntry entry = stockEntryRepository.findByProductIdAndBatchNo(product.getId(), request.batchNo())
                 .orElseThrow(() -> new ResourceNotFoundException("Stock entry not found for barcode/batchNo: " + request.barcode() + "/" + request.batchNo()));
 
+
+        validateIssuableEntry(entry);
         int available = entry.getQuantityAvailable();
         if (available < request.quantity()) {
             throw new InsufficientStockException("Insufficient stock for batch " + request.batchNo() + ". Requested=" + request.quantity() + ", available=" + available);
         }
 
-        String operationId = normalizeOperationId(idempotencyKey);
+        String operationId = normalizedKey;
         int current = entry.getQuantityCurrent() == null ? 0 : entry.getQuantityCurrent();
         entry.setQuantityCurrent(current - request.quantity());
         if (entry.getQuantityCurrent() == 0) {
@@ -217,8 +226,17 @@ public class StockService {
                 .mapToInt(Integer::intValue)
                 .sum();
 
-        return new IssueStockResponse(operationId, product.getId(), request.quantity(), request.quantity(), remainingProductQuantity);
+        IssueStockResponse response = new IssueStockResponse(
+                operationId,
+                product.getId(),
+                request.quantity(),
+                request.quantity(),
+                remainingProductQuantity
+        );
+        completeIssueRecord(idempotencyRecord, response);
+        return response;
     }
+
     @Transactional
     public IssueStockResponse issueByBarcode(IssueStockByBarcodeRequest request, String idempotencyKey) {
         Product product = productRepository.findByBarcode(request.barcode())
@@ -292,7 +310,7 @@ public class StockService {
         Product product = productRepository.findById(request.productId())
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + request.productId()));
 
-        List<StockEntry> fifoEntries = stockEntryRepository.findFifoEntriesForUpdate(request.productId());
+        List<StockEntry> fifoEntries = stockEntryRepository.findFifoEntriesForUpdate(request.productId(), timeService.nowDate());
         int quantityToIssue = request.quantity();
         int remainingToIssue = quantityToIssue;
         String operationId = UUID.randomUUID().toString();
@@ -302,6 +320,7 @@ public class StockService {
                 break;
             }
 
+            validateIssuableEntry(entry);
             int available = entry.getQuantityAvailable();
             if (available <= 0) {
                 continue;
@@ -466,17 +485,16 @@ public class StockService {
     }
 
     private Supplier findOrCreateSupplier(String supplierName) {
-        if (supplierName == null || supplierName.isBlank()) {
-            return null;
+        return supplierResolverService.findOrCreateByName(supplierName);
+    }
+
+    private void validateIssuableEntry(StockEntry entry) {
+        if (entry.getExpiryDate().isBefore(timeService.nowDate())) {
+            throw new ConflictException("Cannot issue expired stock entry: " + entry.getId());
         }
-        String normalized = supplierName.trim();
-        return supplierRepository.findByNameIgnoreCase(normalized)
-                .orElseGet(() -> {
-                    Supplier supplier = new Supplier();
-                    supplier.setName(normalized);
-                    supplier.setActive(true);
-                    return supplierRepository.save(supplier);
-                });
+        if (entry.getStatus() != BatchStatus.ACTIVE && entry.getStatus() != BatchStatus.RESERVED) {
+            throw new ConflictException("Cannot issue stock entry with status " + entry.getStatus() + ": " + entry.getId());
+        }
     }
 
     private String issueReason(String reason) {
@@ -494,24 +512,25 @@ public class StockService {
         return "DISPOSAL:" + reason.trim();
     }
 
-    private IdempotencyRecord findOrCreateIssueRecord(String idempotencyKey, String requestHash) {
+    private IdempotencyRecord findOrCreateIssueRecord(String idempotencyKey, String operationType, String requestHash) {
         return idempotencyRecordRepository.findByIdempotencyKey(idempotencyKey)
                 .map(existing -> {
-                    validateIdempotentRequest(existing, requestHash);
+                    validateIdempotentRequest(existing, operationType, requestHash);
                     if (!IdempotencyRecord.STATUS_COMPLETED.equals(existing.getStatus())) {
                         throw new ConflictException("Idempotency key is already being processed: " + idempotencyKey);
                     }
                     return existing;
                 })
-                .orElseGet(() -> createIssueRecord(idempotencyKey, requestHash));
+                .orElseGet(() -> createIssueRecord(idempotencyKey, operationType, requestHash));
     }
 
-    private IdempotencyRecord createIssueRecord(String idempotencyKey, String requestHash) {
+    private IdempotencyRecord createIssueRecord(String idempotencyKey, String operationType, String requestHash) {
         IdempotencyRecord record = new IdempotencyRecord();
         record.setIdempotencyKey(idempotencyKey);
-        record.setOperationType("STOCK_ISSUE");
+        record.setOperationType(operationType);
         record.setRequestHash(requestHash);
         record.setStatus(IdempotencyRecord.STATUS_PROCESSING);
+        record.setExpiresAt(timeService.nowDateTime().plusHours(24));
 
         try {
             return idempotencyRecordRepository.saveAndFlush(record);
@@ -529,7 +548,10 @@ public class StockService {
         record.setStatus(IdempotencyRecord.STATUS_COMPLETED);
     }
 
-    private void validateIdempotentRequest(IdempotencyRecord record, String requestHash) {
+    private void validateIdempotentRequest(IdempotencyRecord record, String operationType, String requestHash) {
+        if (!operationType.equals(record.getOperationType())) {
+            throw new ConflictException("Idempotency-Key was already used for a different operation");
+        }
         if (!record.getRequestHash().equals(requestHash)) {
             throw new ConflictException("Idempotency-Key was already used for a different request");
         }
@@ -545,16 +567,6 @@ public class StockService {
         );
     }
 
-
-    private String normalizeOperationId(String idempotencyKey) {
-        String normalized = idempotencyKey == null || idempotencyKey.isBlank()
-                ? UUID.randomUUID().toString()
-                : idempotencyKey.trim();
-        if (normalized.length() > 100) {
-            throw new BadRequestException("Idempotency-Key must not exceed 100 characters");
-        }
-        return normalized;
-    }
     private String normalizeIdempotencyKey(String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new BadRequestException("Idempotency-Key header is required");
@@ -569,6 +581,16 @@ public class StockService {
 
     private String hashIssueRequest(IssueStockRequest request) {
         String payload = request.productId() + "|" + request.quantity() + "|" + (request.reason() == null ? "" : request.reason());
+        return hash(payload);
+    }
+
+    private String hashIssueByBatchRequest(IssueStockByBatchRequest request) {
+        String payload = request.barcode() + "|" + request.batchNo() + "|" + request.quantity() + "|"
+                + (request.reason() == null ? "" : request.reason());
+        return hash(payload);
+    }
+
+    private String hash(String payload) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             return HexFormat.of().formatHex(digest.digest(payload.getBytes(StandardCharsets.UTF_8)));

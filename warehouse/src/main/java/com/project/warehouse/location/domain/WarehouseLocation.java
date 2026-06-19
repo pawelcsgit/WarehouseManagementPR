@@ -47,6 +47,12 @@ public class WarehouseLocation extends AuditableEntity {
     @Column(name = "capacity_quantity")
     private Integer capacityQuantity;
 
+    @Column(name = "width_cm")
+    private Integer widthCm;
+
+    @Column(name = "length_cm")
+    private Integer lengthCm;
+
     @Column(nullable = false)
     private Boolean active = true;
 
@@ -66,6 +72,8 @@ public class WarehouseLocation extends AuditableEntity {
     public String getShelf() { return shelf; }
     public String getBin() { return bin; }
     public Integer getCapacityQuantity() { return capacityQuantity; }
+    public Integer getWidthCm() { return widthCm; }
+    public Integer getLengthCm() { return lengthCm; }
     public Boolean getActive() { return active; }
     public Boolean getBlocked() { return blocked; }
     public String getBlockedReason() { return blockedReason; }
@@ -80,6 +88,8 @@ public class WarehouseLocation extends AuditableEntity {
     public void setShelf(String shelf) { this.shelf = shelf; }
     public void setBin(String bin) { this.bin = bin; }
     public void setCapacityQuantity(Integer capacityQuantity) { this.capacityQuantity = capacityQuantity; }
+    public void setWidthCm(Integer widthCm) { this.widthCm = widthCm; }
+    public void setLengthCm(Integer lengthCm) { this.lengthCm = lengthCm; }
     public void setActive(Boolean active) { this.active = active; }
     public void setBlocked(Boolean blocked) { this.blocked = blocked; }
     public void setBlockedReason(String blockedReason) { this.blockedReason = blockedReason; }

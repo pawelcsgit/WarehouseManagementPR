@@ -11,9 +11,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
-import java.util.List;
-
 @Service
 @Transactional(readOnly = true)
 public class RoleService {
@@ -22,13 +19,6 @@ public class RoleService {
 
     public RoleService(RoleRepository roleRepository) {
         this.roleRepository = roleRepository;
-    }
-
-    public List<RoleResponse> getAll() {
-        return roleRepository.findAll().stream()
-                .sorted(Comparator.comparing(Role::getName, String.CASE_INSENSITIVE_ORDER))
-                .map(this::toResponse)
-                .toList();
     }
 
     public Page<RoleResponse> getAll(Pageable pageable) {

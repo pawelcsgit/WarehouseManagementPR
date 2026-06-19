@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 
 import { QualityInspectionResponseDto, QualityInspectionStatus } from '../../models/dto';
 import { QualityInspectionApiService } from '../../services/api';
+import { AuthSessionService } from '../../identity/auth/auth-session.service';
 
 @Component({
   selector: 'app-quality-inspections-view',
@@ -98,10 +99,10 @@ import { QualityInspectionApiService } from '../../services/api';
               </div>
 
               <label class="form-label">Operator</label>
-              <input class="filter-input" [(ngModel)]="decisionBy" placeholder="np. Kierownik zmiany" />
+              <div class="decision-operator-field mono">{{ currentOperator() }}</div>
 
               <label class="form-label">Notatka</label>
-              <textarea class="filter-input textarea-input" [(ngModel)]="notes" placeholder="Uzasadnienie decyzji"></textarea>
+              <textarea class="filter-input textarea-input decision-textarea" [(ngModel)]="notes" placeholder="Uzasadnienie decyzji"></textarea>
 
               <div class="action-row">
                 <button class="btn" [disabled]="item.status !== 'PENDING'" (click)="approve(item)">Przywroc do sprzedazy</button>
@@ -117,6 +118,7 @@ import { QualityInspectionApiService } from '../../services/api';
 })
 export class QualityInspectionsViewComponent implements OnInit {
   private readonly api = inject(QualityInspectionApiService);
+  private readonly authSession = inject(AuthSessionService);
 
   readonly inspections = signal<QualityInspectionResponseDto[]>([]);
   readonly selected = signal<QualityInspectionResponseDto | null>(null);
@@ -148,11 +150,9 @@ export class QualityInspectionsViewComponent implements OnInit {
   select(item: QualityInspectionResponseDto): void {
     this.selected.set(item);
     this.notes = item.notes ?? '';
-    this.decisionBy = item.decisionBy ?? '';
   }
 
   notes = '';
-  decisionBy = '';
 
   approve(item: QualityInspectionResponseDto, event?: Event): void {
     event?.stopPropagation();
@@ -204,7 +204,6 @@ export class QualityInspectionsViewComponent implements OnInit {
         this.selected.set(response.content[0] ?? null);
         if (response.content[0]) {
           this.notes = response.content[0].notes ?? '';
-          this.decisionBy = response.content[0].decisionBy ?? '';
         }
       },
       error: () => this.error.set('Nie udalo sie pobrac kontroli jakosci')
@@ -214,7 +213,11 @@ export class QualityInspectionsViewComponent implements OnInit {
   private decisionRequest() {
     return {
       notes: this.notes.trim() || null,
-      decisionBy: this.decisionBy.trim() || null
+      decisionBy: this.currentOperator()
     };
+  }
+
+  currentOperator(): string {
+    return this.authSession.username ?? 'unknown';
   }
 }

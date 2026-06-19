@@ -11,6 +11,8 @@ import {
 } from '../../models/dto';
 import { WarehouseDocumentApiService, WarehouseLocationApiService } from '../../services/api';
 
+const EAN_13_REGEXP = /^\d{13}$/;
+
 @Component({
   selector: 'app-warehouse-documents-view',
   standalone: true,
@@ -169,12 +171,17 @@ export class WarehouseDocumentsViewComponent implements OnInit {
   }
 
   addItem(): void {
-    if (!this.itemBarcode.trim() && !this.itemStockEntryId) {
+    const barcode = this.itemBarcode.trim();
+    if (!barcode && !this.itemStockEntryId) {
       this.error.set('Podaj kod kreskowy albo ID partii');
       return;
     }
+    if (barcode && !EAN_13_REGEXP.test(barcode)) {
+      this.error.set('Kod kreskowy musi mieć dokładnie 13 cyfr EAN-13');
+      return;
+    }
     this.draftItems = [...this.draftItems, {
-      barcode: this.itemBarcode.trim() || null,
+      barcode: barcode || null,
       batchNo: this.itemBatchNo.trim() || null,
       quantity: Number(this.itemQuantity),
       expiryDate: this.itemExpiryDate || null,
@@ -214,7 +221,10 @@ export class WarehouseDocumentsViewComponent implements OnInit {
   }
 
   openPdf(doc: WarehouseDocumentResponseDto): void {
-    window.open(this.api.pdfUrl(doc.id), '_blank');
+    this.api.getPdf(doc.id).subscribe({
+      next: (blob) => this.openBlob(blob),
+      error: () => this.error.set('Nie udalo sie pobrac PDF dokumentu')
+    });
   }
 
   statusLabel(status: WarehouseDocumentStatus): string {
@@ -223,5 +233,11 @@ export class WarehouseDocumentsViewComponent implements OnInit {
 
   statusClass(status: WarehouseDocumentStatus): string {
     return status === 'COMPLETED' ? 'badge-ok' : status === 'CANCELLED' ? 'badge-danger' : 'badge-warn';
+  }
+
+  private openBlob(blob: Blob): void {
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 }

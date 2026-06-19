@@ -12,17 +12,13 @@ export type InventoryCountStatus = 'OPEN' | 'COUNTED' | 'APPROVED' | 'CANCELLED'
 
 export type CustomerReturnQuality = 'OK' | 'DAMAGED' | 'EXPIRED' | 'QUARANTINE';
 
-export type InvoiceStatus = 'IMPORTED' | 'MATCHED' | 'APPROVED' | 'PARTIALLY_PAID' | 'PAID' | 'REJECTED';
-
-export type PaymentMethod = 'BANK_TRANSFER' | 'CASH' | 'CARD' | 'OTHER';
-
 export type QualityInspectionStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'DISPOSED';
 
 export type WarehouseDocumentType = 'PZ' | 'WZ' | 'MM' | 'RW' | 'PW';
 
 export type WarehouseDocumentStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED';
 
-export type WarehouseLocationType = 'RECEIVING' | 'PICKING' | 'BULK' | 'PACKING' | 'SHIPPING' | 'QUARANTINE' | 'DAMAGED' | 'RETURNS' | 'DISPOSAL';
+export type WarehouseLocationType = 'RECEIVING' | 'PICKING' | 'BULK' | 'SINGLE' | 'PACKING' | 'SHIPPING' | 'QUARANTINE' | 'DAMAGED' | 'RETURNS' | 'DISPOSAL';
 
 export type PutawayTaskStatus = 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 

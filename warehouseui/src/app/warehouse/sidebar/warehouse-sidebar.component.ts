@@ -61,7 +61,7 @@ export class WarehouseSidebarComponent {
   private readonly managerRoles = ['ADMIN', 'WAREHOUSE_MANAGER'];
   private readonly specialistRoles = ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST'];
   private readonly workerRoles = ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST', 'WAREHOUSE_WORKER'];
-  private readonly viewerRoles = ['VIEWER'];
+  private readonly clientRoles = ['CLIENT'];
 
   get filteredOverviewItems(): NavItem[] {
     return this.overviewItems.filter((item) => this.canSee(item));
@@ -78,7 +78,7 @@ export class WarehouseSidebarComponent {
   get overviewItems(): NavItem[] {
     return [
       { path: '/dashboard', label: 'Dashboard', icon: 'D', roles: this.specialistRoles },
-      { path: '/shop', label: 'Zamow produkty', icon: 'K', roles: this.viewerRoles },
+      { path: '/shop', label: 'Zamow produkty', icon: 'K', roles: this.clientRoles },
       { path: '/operator', label: 'Panel operatora', icon: 'OP', roles: this.workerRoles },
       { path: '/alerts', label: 'Alerty', icon: '!', badge: this.alertCount, roles: this.specialistRoles }
     ];
@@ -91,6 +91,7 @@ export class WarehouseSidebarComponent {
     { path: '/stock', label: 'Stan magazynu', icon: 'S', roles: this.specialistRoles },
     { path: '/batches', label: 'Partie', icon: 'B', roles: this.specialistRoles },
     { path: '/receive', label: 'Odbior dostawy', icon: '+', roles: this.workerRoles },
+    { path: '/deliveries', label: 'Dostawy', icon: 'DEL', roles: this.workerRoles },
     { path: '/issue', label: 'Wydanie towaru', icon: '-', roles: this.specialistRoles },
     { path: '/orders', label: 'Zamowienia', icon: 'Z', roles: this.specialistRoles },
     { path: '/putaway-tasks', label: 'Odebranie dostawy', icon: 'PUT', roles: this.workerRoles },
@@ -99,17 +100,13 @@ export class WarehouseSidebarComponent {
     { path: '/inventory-counts', label: 'Inwentaryzacja', icon: 'I', roles: this.managerRoles },
     { path: '/returns', label: 'Zwroty', icon: 'W', roles: this.managerRoles },
     { path: '/quality-inspections', label: 'Kontrola jakosci', icon: 'Q', roles: this.managerRoles },
-    { path: '/invoice', label: 'Faktura', icon: 'F', roles: this.managerRoles },
-    { path: '/invoices', label: 'Faktury', icon: 'FV', roles: this.managerRoles },
     { path: '/movements', label: 'Ruchy magazynowe', icon: 'R', roles: this.specialistRoles },
     { path: '/warehouse-documents', label: 'Dokumenty', icon: 'DOC', roles: this.specialistRoles },
-    { path: '/disposals', label: 'Likwidacja', icon: 'DIS', roles: this.specialistRoles },
-    { path: '/scanner', label: 'Skaner', icon: 'SCAN', roles: this.workerRoles }
+    { path: '/disposals', label: 'Likwidacja', icon: 'DIS', roles: this.specialistRoles }
   ];
 
   readonly reportItems: NavItem[] = [
     { path: '/reports', label: 'Raporty', icon: 'A', roles: this.managerRoles },
-    { path: '/data-exchange', label: 'Import / Eksport', icon: 'X', roles: this.managerRoles },
     { path: '/monitoring', label: 'Monitoring', icon: 'M', roles: this.managerRoles }
   ];
 

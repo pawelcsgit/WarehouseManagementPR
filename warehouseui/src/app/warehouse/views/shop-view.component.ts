@@ -1,4 +1,4 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -43,14 +43,16 @@ import { CartService } from '../cart.service';
                 <div>
                   <div class="shop-card-category">{{ product.categoryName }}</div>
                   <h3>{{ product.name }}</h3>
-                  <div class="mono dim">{{ product.barcode }}</div>
                 </div>
                 <div class="shop-card-stock">
                   <span>Dostepne</span>
                   <strong>{{ product.quantityAvailable }} {{ unitLabel(product.unit) }}</strong>
                 </div>
                 <div class="shop-card-actions">
-                  <input class="filter-input shop-qty" type="number" min="1" [max]="product.quantityAvailable" [(ngModel)]="quantities[product.id]" />
+                  <div class="quantity-with-unit">
+                    <input class="filter-input shop-qty" type="number" min="1" [max]="product.quantityAvailable" [(ngModel)]="quantities[product.id]" />
+                    <span class="quantity-unit">{{ unitLabel(product.unit) }}</span>
+                  </div>
                   <button class="btn btn-primary" [disabled]="product.quantityAvailable <= 0" (click)="addToCart(product)">Dodaj</button>
                 </div>
               </article>
@@ -74,7 +76,10 @@ import { CartService } from '../cart.service';
                     <strong>{{ item.product.name }}</strong>
                     <div class="mono dim">{{ item.product.quantityAvailable }} {{ unitLabel(item.product.unit) }} dostepne</div>
                   </div>
-                  <input class="filter-input cart-qty" type="number" min="1" [max]="item.product.quantityAvailable" [ngModel]="item.quantity" (ngModelChange)="cart.updateQuantity(item.product.id, $event)" />
+                  <div class="quantity-with-unit cart-quantity-with-unit">
+                    <input class="filter-input cart-qty" type="number" min="1" [max]="item.product.quantityAvailable" [ngModel]="item.quantity" (ngModelChange)="cart.updateQuantity(item.product.id, $event)" />
+                    <span class="quantity-unit">{{ unitLabel(item.product.unit) }}</span>
+                  </div>
                   <button class="btn btn-ghost btn-sm" (click)="cart.remove(item.product.id)">Usun</button>
                 </div>
               }
@@ -140,7 +145,7 @@ export class ShopViewComponent implements OnInit {
     }).subscribe({
       next: (order) => {
         this.cart.clear();
-        this.message.set(`Zamowienie ${order.orderNo} zostalo zlozone.`);
+        this.message.set('Zamowienie zostalo zlozone.');
         this.loadProducts();
       },
       error: (err) => {

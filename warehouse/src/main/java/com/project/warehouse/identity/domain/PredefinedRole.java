@@ -8,7 +8,7 @@ public enum PredefinedRole {
     WAREHOUSE_MANAGER,
     WAREHOUSE_SPECIALIST,
     WAREHOUSE_WORKER,
-    VIEWER;
+    CLIENT;
 
     public static List<String> names() {
         return Arrays.stream(values())

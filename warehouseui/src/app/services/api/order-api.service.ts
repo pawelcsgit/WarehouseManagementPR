@@ -10,6 +10,7 @@ import {
 } from '../../models/dto';
 import { API_BASE_URL } from '../../core/config/api-base-url.token';
 import { buildHttpParams } from './http-params.util';
+import { idempotencyHeaders } from './idempotency-key.util';
 
 @Injectable({ providedIn: 'root' })
 export class OrderApiService {
@@ -27,8 +28,8 @@ export class OrderApiService {
     return this.http.get<CustomerOrderResponseDto>(`${this.endpoint}/${id}`);
   }
 
-  create(request: CreateCustomerOrderRequestDto): Observable<CustomerOrderResponseDto> {
-    return this.http.post<CustomerOrderResponseDto>(this.endpoint, request);
+  create(request: CreateCustomerOrderRequestDto, idempotencyKey?: string): Observable<CustomerOrderResponseDto> {
+    return this.http.post<CustomerOrderResponseDto>(this.endpoint, request, idempotencyHeaders(idempotencyKey));
   }
 
   reserve(id: number): Observable<CustomerOrderResponseDto> {

@@ -25,8 +25,10 @@ public class CustomerOrderController {
 
     @PostMapping
     @PreAuthorize(SecurityExpressions.AUTHENTICATED)
-    public CustomerOrderResponse create(@Valid @RequestBody CreateCustomerOrderRequest request) {
-        return orderService.create(request);
+    public CustomerOrderResponse create(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody CreateCustomerOrderRequest request) {
+        return orderService.create(request, idempotencyKey);
     }
 
     @GetMapping

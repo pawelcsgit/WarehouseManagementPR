@@ -12,9 +12,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
-import java.util.List;
-
 @Service
 @Transactional(readOnly = true)
 public class CategoryService {
@@ -23,13 +20,6 @@ public class CategoryService {
 
     public CategoryService(CategoryRepository categoryRepository) {
         this.categoryRepository = categoryRepository;
-    }
-
-    public List<CategoryResponse> getAll() {
-        return categoryRepository.findAll().stream()
-                .sorted(Comparator.comparing(Category::getName, String.CASE_INSENSITIVE_ORDER))
-                .map(CategoryMapper::toResponse)
-                .toList();
     }
 
     public Page<CategoryResponse> getAll(Pageable pageable) {

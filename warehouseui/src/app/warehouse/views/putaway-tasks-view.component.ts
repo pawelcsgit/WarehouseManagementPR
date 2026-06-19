@@ -58,7 +58,7 @@ export class PutawayTasksViewComponent implements OnInit {
   readonly tasks = signal<PutawayTaskResponseDto[]>([]);
   readonly error = signal<string | null>(null);
   readonly statuses: PutawayTaskStatus[] = ['OPEN', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
-  statusFilter: PutawayTaskStatus | '' = 'OPEN';
+  statusFilter: PutawayTaskStatus | '' = '';
   targetCodes: Record<number, string> = {};
 
   ngOnInit(): void { this.load(); }

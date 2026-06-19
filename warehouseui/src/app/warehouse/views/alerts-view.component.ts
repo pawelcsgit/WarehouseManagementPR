@@ -9,7 +9,7 @@ import {
   StockEntryResponseDto,
   UnitType
 } from '../../models/dto';
-import { AlertApiService, ProductApiService, StockApiService } from '../../services/api';
+import { AdminExpiryApiService, AlertApiService, ProductApiService, StockApiService } from '../../services/api';
 import { AuthSessionService } from '../../identity/auth/auth-session.service';
 import { AlertRow, AlertSeverity } from '../warehouse.models';
 import { formatDate } from '../warehouse-view-utils';
@@ -29,9 +29,15 @@ import { formatDate } from '../warehouse-view-utils';
         @if (error()) {
           <div class="login-error">{{ error() }}</div>
         }
+        @if (success()) {
+          <div class="badge badge-ok" style="margin-bottom:12px">{{ success() }}</div>
+        }
 
         <div class="table-wrap alerts-table-wrap">
           <div class="filter-bar" style="margin-bottom:12px">
+            <button class="btn btn-primary" [disabled]="refreshing()" (click)="refreshAlerts()">
+              {{ refreshing() ? 'Odświeżanie...' : 'Odśwież alerty' }}
+            </button>
             <select class="filter-select" [value]="typeFilter()" (change)="onTypeFilterChange($event)">
               <option value="">Wszystkie typy</option>
               <option value="EXPIRED">Przeterminowane</option>
@@ -92,12 +98,15 @@ import { formatDate } from '../warehouse-view-utils';
 })
 export class AlertsViewComponent implements OnInit {
   private readonly alertApi = inject(AlertApiService);
+  private readonly adminExpiryApi = inject(AdminExpiryApiService);
   private readonly stockApi = inject(StockApiService);
   private readonly productApi = inject(ProductApiService);
   private readonly authSession = inject(AuthSessionService);
 
   readonly alerts = signal<AlertRow[]>([]);
   readonly error = signal<string | null>(null);
+  readonly success = signal<string | null>(null);
+  readonly refreshing = signal(false);
   readonly page = signal(0);
   readonly pageSize = signal(10);
   readonly totalPages = signal(1);
@@ -107,6 +116,28 @@ export class AlertsViewComponent implements OnInit {
     this.load();
   }
 
+  refreshAlerts(): void {
+    if (this.refreshing()) {
+      return;
+    }
+
+    this.error.set(null);
+    this.success.set(null);
+    this.refreshing.set(true);
+
+    this.adminExpiryApi.scanNow().subscribe({
+      next: (result) => {
+        this.success.set(`Skan zakończony. Dodane alerty: ${result.queuedAlerts}`);
+        this.page.set(0);
+        this.load();
+      },
+      error: () => {
+        this.error.set('Nie udało się odświeżyć alertów');
+      },
+      complete: () => this.refreshing.set(false)
+    });
+  }
+
   acknowledge(alertId: number): void {
     const payload: AcknowledgeAlertRequestDto = {
       acknowledgedBy: this.authSession.username ?? 'warehouse-ui'
@@ -114,7 +145,7 @@ export class AlertsViewComponent implements OnInit {
 
     this.alertApi.acknowledge(alertId, payload).subscribe({
       next: () => this.alerts.update((rows) => rows.filter((row) => row.id !== alertId)),
-      error: () => this.error.set('Nie udało się potwierdzić alertu')
+      error: () => this.error.set('Nie udało się potwierdzić, alertu')
     });
   }
 

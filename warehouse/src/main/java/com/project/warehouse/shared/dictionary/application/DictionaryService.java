@@ -6,9 +6,7 @@ import com.project.warehouse.stock.domain.BatchStatus;
 import com.project.warehouse.orders.customer.domain.CustomerOrderStatus;
 import com.project.warehouse.returns.domain.CustomerReturnQuality;
 import com.project.warehouse.inventory.domain.InventoryCountStatus;
-import com.project.warehouse.invoices.domain.InvoiceStatus;
 import com.project.warehouse.stock.domain.MovementType;
-import com.project.warehouse.invoices.domain.PaymentMethod;
 import com.project.warehouse.tasks.picking.domain.PickTaskStatus;
 import com.project.warehouse.tasks.putaway.domain.PutawayTaskStatus;
 import com.project.warehouse.orders.purchase.domain.PurchaseOrderStatus;
@@ -70,18 +68,6 @@ public class DictionaryService {
     public List<DictionaryItemResponse> getCustomerReturnQualities() {
         return Arrays.stream(CustomerReturnQuality.values())
                 .map(status -> new DictionaryItemResponse(status.name(), customerReturnQualityLabel(status)))
-                .toList();
-    }
-
-    public List<DictionaryItemResponse> getInvoiceStatuses() {
-        return Arrays.stream(InvoiceStatus.values())
-                .map(status -> new DictionaryItemResponse(status.name(), invoiceStatusLabel(status)))
-                .toList();
-    }
-
-    public List<DictionaryItemResponse> getPaymentMethods() {
-        return Arrays.stream(PaymentMethod.values())
-                .map(method -> new DictionaryItemResponse(method.name(), paymentMethodLabel(method)))
                 .toList();
     }
 
@@ -197,17 +183,6 @@ public class DictionaryService {
         };
     }
 
-    private String invoiceStatusLabel(InvoiceStatus status) {
-        return switch (status) {
-            case IMPORTED -> "Zaimportowana";
-            case MATCHED -> "Sparowana";
-            case APPROVED -> "Zatwierdzona";
-            case PARTIALLY_PAID -> "Czesciowo oplacona";
-            case PAID -> "Oplacona";
-            case REJECTED -> "Odrzucona";
-        };
-    }
-
     private String qualityInspectionStatusLabel(QualityInspectionStatus status) {
         return switch (status) {
             case PENDING -> "Oczekuje";
@@ -240,6 +215,7 @@ public class DictionaryService {
             case RECEIVING -> "Przyjecie";
             case PICKING -> "Kompletacja";
             case BULK -> "Zapas";
+            case SINGLE -> "Pojedyncze opakowania";
             case PACKING -> "Pakowanie";
             case SHIPPING -> "Wysylka";
             case QUARANTINE -> "Kwarantanna";
@@ -265,15 +241,6 @@ public class DictionaryService {
             case PICKED -> "Zebrane";
             case SHORT_PICKED -> "Brak przy kompletacji";
             case CANCELLED -> "Anulowane";
-        };
-    }
-
-    private String paymentMethodLabel(PaymentMethod method) {
-        return switch (method) {
-            case BANK_TRANSFER -> "Przelew";
-            case CASH -> "Gotowka";
-            case CARD -> "Karta";
-            case OTHER -> "Inne";
         };
     }
 }

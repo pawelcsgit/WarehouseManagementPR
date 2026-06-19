@@ -6,9 +6,6 @@ import { WarehouseShellComponent } from './warehouse/warehouse-shell.component';
 import { AlertsViewComponent } from './warehouse/views/alerts-view.component';
 import { BatchesViewComponent } from './warehouse/views/batches-view.component';
 import { DashboardViewComponent } from './warehouse/views/dashboard-view.component';
-import { DataExchangeViewComponent } from './warehouse/views/data-exchange-view.component';
-import { InvoiceViewComponent } from './warehouse/views/invoice-view.component';
-import { InvoicesViewComponent } from './warehouse/views/invoices-view.component';
 import { IssueViewComponent } from './warehouse/views/issue-view.component';
 import { MonitoringViewComponent } from './warehouse/views/monitoring-view.component';
 import { OrdersViewComponent } from './warehouse/views/orders-view.component';
@@ -24,17 +21,17 @@ import { LocationsViewComponent } from './warehouse/views/locations-view.compone
 import { SuppliersViewComponent } from './warehouse/views/suppliers-view.component';
 import { QualityInspectionsViewComponent } from './warehouse/views/quality-inspections-view.component';
 import { WarehouseDocumentsViewComponent } from './warehouse/views/warehouse-documents-view.component';
-import { BarcodeScannerViewComponent } from './warehouse/views/barcode-scanner-view.component';
 import { PutawayTasksViewComponent } from './warehouse/views/putaway-tasks-view.component';
 import { PickTasksViewComponent } from './warehouse/views/pick-tasks-view.component';
 import { OperatorPanelViewComponent } from './warehouse/views/operator-panel-view.component';
 import { ShopViewComponent } from './warehouse/views/shop-view.component';
 import { DisposalsViewComponent } from './warehouse/views/disposals-view.component';
+import { DeliveriesViewComponent } from './warehouse/views/deliveries-view.component';
 
 const managerRoles = ['ADMIN', 'WAREHOUSE_MANAGER'];
 const specialistRoles = ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST'];
 const workerRoles = ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST', 'WAREHOUSE_WORKER'];
-const viewerRoles = ['VIEWER'];
+const clientRoles = ['CLIENT'];
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -44,7 +41,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-      { path: 'shop', component: ShopViewComponent, canActivate: [authGuard], data: { roles: viewerRoles } },
+      { path: 'shop', component: ShopViewComponent, canActivate: [authGuard], data: { roles: clientRoles } },
       { path: 'dashboard', component: DashboardViewComponent, canActivate: [authGuard], data: { roles: specialistRoles } },
       { path: 'operator', component: OperatorPanelViewComponent, canActivate: [authGuard], data: { roles: workerRoles } },
       { path: 'alerts', component: AlertsViewComponent, canActivate: [authGuard], data: { roles: specialistRoles } },
@@ -54,6 +51,7 @@ export const routes: Routes = [
       { path: 'stock', component: StockViewComponent, canActivate: [authGuard], data: { roles: specialistRoles } },
       { path: 'batches', component: BatchesViewComponent, canActivate: [authGuard], data: { roles: specialistRoles } },
       { path: 'receive', component: ReceiveViewComponent, canActivate: [authGuard], data: { roles: workerRoles } },
+      { path: 'deliveries', component: DeliveriesViewComponent, canActivate: [authGuard], data: { roles: workerRoles } },
       { path: 'issue', component: IssueViewComponent, canActivate: [authGuard], data: { roles: specialistRoles } },
       { path: 'orders', component: OrdersViewComponent, canActivate: [authGuard], data: { roles: specialistRoles } },
       { path: 'putaway-tasks', component: PutawayTasksViewComponent, canActivate: [authGuard], data: { roles: workerRoles } },
@@ -62,14 +60,10 @@ export const routes: Routes = [
       { path: 'inventory-counts', component: InventoryCountsViewComponent, canActivate: [authGuard], data: { roles: managerRoles } },
       { path: 'returns', component: ReturnsViewComponent, canActivate: [authGuard], data: { roles: managerRoles } },
       { path: 'quality-inspections', component: QualityInspectionsViewComponent, canActivate: [authGuard], data: { roles: managerRoles } },
-      { path: 'invoice', component: InvoiceViewComponent, canActivate: [authGuard], data: { roles: managerRoles } },
-      { path: 'invoices', component: InvoicesViewComponent, canActivate: [authGuard], data: { roles: managerRoles } },
       { path: 'movements', component: MovementsViewComponent, canActivate: [authGuard], data: { roles: specialistRoles } },
       { path: 'warehouse-documents', component: WarehouseDocumentsViewComponent, canActivate: [authGuard], data: { roles: specialistRoles } },
       { path: 'disposals', component: DisposalsViewComponent, canActivate: [authGuard], data: { roles: specialistRoles } },
-      { path: 'scanner', component: BarcodeScannerViewComponent, canActivate: [authGuard], data: { roles: workerRoles } },
       { path: 'reports', component: ReportsViewComponent, canActivate: [authGuard], data: { roles: managerRoles } },
-      { path: 'data-exchange', component: DataExchangeViewComponent, canActivate: [authGuard], data: { roles: managerRoles } },
       { path: 'monitoring', component: MonitoringViewComponent, canActivate: [authGuard], data: { roles: managerRoles } }
     ]
   },

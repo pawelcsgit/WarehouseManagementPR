@@ -12,6 +12,7 @@ import com.project.warehouse.stock.domain.StockEntry;
 import com.project.warehouse.catalog.product.domain.UnitType;
 import com.project.warehouse.catalog.category.infrastructure.CategoryRepository;
 import com.project.warehouse.catalog.product.infrastructure.ProductRepository;
+import com.project.warehouse.location.infrastructure.WarehouseLocationRepository;
 import com.project.warehouse.stock.infrastructure.StockEntryRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,13 +42,16 @@ class ProductServiceTest {
     @Mock
     private StockEntryRepository stockEntryRepository;
 
+    @Mock
+    private WarehouseLocationRepository locationRepository;
+
     @InjectMocks
     private ProductService productService;
 
     @Test
     void create_shouldThrowWhenBarcodeExists() {
-        CreateProductRequest request = new CreateProductRequest("Mleko", 1L, UnitType.SZT, "5901", 5, true);
-        when(productRepository.existsByBarcode("5901")).thenReturn(true);
+        CreateProductRequest request = new CreateProductRequest("Mleko", 1L, UnitType.SZT, "5900000000001", 5, true, null, null, null);
+        when(productRepository.existsByBarcode("5900000000001")).thenReturn(true);
 
         assertThrows(ConflictException.class, () -> productService.create(request));
         verify(productRepository, never()).save(any(Product.class));
@@ -55,8 +59,8 @@ class ProductServiceTest {
 
     @Test
     void create_shouldThrowWhenCategoryNotFound() {
-        CreateProductRequest request = new CreateProductRequest("Mleko", 1L, UnitType.SZT, "5901", 5, true);
-        when(productRepository.existsByBarcode("5901")).thenReturn(false);
+        CreateProductRequest request = new CreateProductRequest("Mleko", 1L, UnitType.SZT, "5900000000001", 5, true, null, null, null);
+        when(productRepository.existsByBarcode("5900000000001")).thenReturn(false);
         when(categoryRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> productService.create(request));
@@ -65,9 +69,9 @@ class ProductServiceTest {
     @Test
     void create_shouldSaveAndReturnResponse() {
         Category category = category(1L, "Nabial", "NAB");
-        CreateProductRequest request = new CreateProductRequest("Mleko", 1L, UnitType.SZT, "5901", 5, true);
+        CreateProductRequest request = new CreateProductRequest("Mleko", 1L, UnitType.SZT, "5900000000001", 5, true, null, null, null);
 
-        when(productRepository.existsByBarcode("5901")).thenReturn(false);
+        when(productRepository.existsByBarcode("5900000000001")).thenReturn(false);
         when(categoryRepository.findById(1L)).thenReturn(Optional.of(category));
         when(productRepository.save(any(Product.class))).thenAnswer(invocation -> {
             Product p = invocation.getArgument(0);
@@ -82,7 +86,7 @@ class ProductServiceTest {
         assertEquals("Mleko", result.name());
         assertEquals(1L, result.categoryId());
         assertEquals("Nabial", result.categoryName());
-        assertEquals("5901", result.barcode());
+        assertEquals("5900000000001", result.barcode());
     }
 
     @Test
@@ -133,3 +137,4 @@ class ProductServiceTest {
         return se;
     }
 }
+

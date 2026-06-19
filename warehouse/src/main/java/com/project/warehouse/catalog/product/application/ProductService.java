@@ -4,7 +4,10 @@ import com.project.warehouse.catalog.category.domain.Category;
 import com.project.warehouse.catalog.product.domain.Product;
 import com.project.warehouse.catalog.product.dto.CreateProductRequest;
 import com.project.warehouse.catalog.product.dto.ProductResponse;
+import com.project.warehouse.location.domain.WarehouseLocationType;
 import com.project.warehouse.stock.dto.StockEntryResponse;
+import com.project.warehouse.location.domain.WarehouseLocation;
+import com.project.warehouse.shared.exception.BadRequestException;
 import com.project.warehouse.shared.exception.ConflictException;
 import com.project.warehouse.shared.exception.ResourceNotFoundException;
 import com.project.warehouse.catalog.product.mapper.ProductMapper;
@@ -12,6 +15,7 @@ import com.project.warehouse.stock.mapper.StockEntryMapper;
 import com.project.warehouse.catalog.category.infrastructure.CategoryRepository;
 import com.project.warehouse.catalog.product.infrastructure.ProductRepository;
 import com.project.warehouse.stock.infrastructure.StockEntryRepository;
+import com.project.warehouse.location.infrastructure.WarehouseLocationRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -26,23 +30,16 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final StockEntryRepository stockEntryRepository;
+    private final WarehouseLocationRepository locationRepository;
 
     public ProductService(ProductRepository productRepository,
                           CategoryRepository categoryRepository,
-                          StockEntryRepository stockEntryRepository) {
+                          StockEntryRepository stockEntryRepository,
+                          WarehouseLocationRepository locationRepository) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.stockEntryRepository = stockEntryRepository;
-    }
-
-    public List<ProductResponse> getAll() {
-        List<Product> products = productRepository.findAll().stream()
-                .sorted(Comparator.comparing(Product::getName, String.CASE_INSENSITIVE_ORDER))
-                .toList();
-        Map<Long, StockTotals> totals = stockTotalsFor(products);
-        return products.stream()
-                .map(product -> toResponse(product, totals))
-                .toList();
+        this.locationRepository = locationRepository;
     }
 
     public Page<ProductResponse> getAll(Pageable pageable) {
@@ -65,6 +62,7 @@ public class ProductService {
 
     @Transactional
     public ProductResponse create(CreateProductRequest request) {
+        validateItemDimensions(request);
         if (productRepository.existsByBarcode(request.barcode())) {
             throw new ConflictException("Barcode already exists: " + request.barcode());
         }
@@ -72,8 +70,31 @@ public class ProductService {
         Category category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + request.categoryId()));
 
-        Product saved = productRepository.save(ProductMapper.toEntity(request, category));
+        WarehouseLocation defaultLocation = resolveDefaultLocation(request.defaultLocationId());
+        Product saved = productRepository.save(ProductMapper.toEntity(request, category, defaultLocation));
         return ProductMapper.toResponse(saved);
+    }
+
+    private void validateItemDimensions(CreateProductRequest request) {
+        boolean hasWidth = request.itemWidthCm() != null;
+        boolean hasLength = request.itemLengthCm() != null;
+        if (hasWidth != hasLength) {
+            throw new BadRequestException("Product item dimensions require both widthCm and lengthCm");
+        }
+    }
+
+    private WarehouseLocation resolveDefaultLocation(Long locationId) {
+        if (locationId == null) {
+            return null;
+        }
+        WarehouseLocation location = locationRepository.findById(locationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Warehouse location not found: " + locationId));
+        if (location.getType() != WarehouseLocationType.BULK
+                && location.getType() != WarehouseLocationType.PICKING
+                && location.getType() != WarehouseLocationType.SINGLE) {
+            throw new BadRequestException("Default product location must be BULK, PICKING or SINGLE: " + location.getCode());
+        }
+        return location;
     }
 
     private Map<Long, StockTotals> stockTotalsFor(List<Product> products) {

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 
 import { DisposalReason, DisposalResponseDto, DisposalStatus } from '../../models/dto';
 import { DisposalApiService } from '../../services/api/disposal-api.service';
+import { AuthSessionService } from '../../identity/auth/auth-session.service';
 
 @Component({
   selector: 'app-disposals-view',
@@ -29,7 +30,6 @@ import { DisposalApiService } from '../../services/api/disposal-api.service';
             <option value="CANCELLED">Anulowana</option>
           </select>
           <input class="filter-input" type="text" placeholder="Szukaj produktu, partii lub numeru..." [(ngModel)]="search" />
-          <input class="filter-input" type="text" placeholder="Operator decyzji" [(ngModel)]="decidedBy" />
           <select class="filter-select" [(ngModel)]="pageSize" (change)="page = 0; load()">
             <option [ngValue]="10">10 / strona</option>
             <option [ngValue]="25">25 / strona</option>
@@ -99,10 +99,10 @@ import { DisposalApiService } from '../../services/api/disposal-api.service';
               </div>
 
               <label class="form-label">Operator</label>
-              <input class="filter-input" [(ngModel)]="decidedBy" placeholder="np. specialist" />
+              <div class="decision-operator-field mono">{{ currentOperator() }}</div>
 
               <label class="form-label">Notatka</label>
-              <textarea class="filter-input textarea-input" [(ngModel)]="notes" placeholder="Uzasadnienie likwidacji"></textarea>
+              <textarea class="filter-input textarea-input decision-textarea" [(ngModel)]="notes" placeholder="Uzasadnienie likwidacji"></textarea>
 
               <div class="action-row">
                 <button class="btn" [disabled]="item.status !== 'PENDING'" (click)="execute(item)">Wykonaj likwidacje</button>
@@ -117,6 +117,7 @@ import { DisposalApiService } from '../../services/api/disposal-api.service';
 })
 export class DisposalsViewComponent implements OnInit {
   private readonly api = inject(DisposalApiService);
+  private readonly authSession = inject(AuthSessionService);
 
   readonly disposals = signal<DisposalResponseDto[]>([]);
   readonly selected = signal<DisposalResponseDto | null>(null);
@@ -128,7 +129,6 @@ export class DisposalsViewComponent implements OnInit {
   pageSize = 10;
   totalElements = 0;
   notes = '';
-  decidedBy = '';
 
   ngOnInit(): void {
     this.load();
@@ -146,7 +146,6 @@ export class DisposalsViewComponent implements OnInit {
   select(item: DisposalResponseDto): void {
     this.selected.set(item);
     this.notes = item.notes ?? '';
-    this.decidedBy = item.executedBy ?? item.cancelledBy ?? '';
   }
 
   execute(item: DisposalResponseDto, event?: Event): void {
@@ -214,7 +213,6 @@ export class DisposalsViewComponent implements OnInit {
         this.selected.set(response.content[0] ?? null);
         if (response.content[0]) {
           this.notes = response.content[0].notes ?? '';
-          this.decidedBy = response.content[0].executedBy ?? response.content[0].cancelledBy ?? '';
         }
       },
       error: () => this.error.set('Nie udalo sie pobrac likwidacji')
@@ -224,7 +222,11 @@ export class DisposalsViewComponent implements OnInit {
   private decisionRequest() {
     return {
       notes: this.notes.trim() || null,
-      decidedBy: this.decidedBy.trim() || null
+      decidedBy: this.currentOperator()
     };
+  }
+
+  currentOperator(): string {
+    return this.authSession.username ?? 'unknown';
   }
 }

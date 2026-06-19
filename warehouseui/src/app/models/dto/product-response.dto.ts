@@ -12,5 +12,10 @@ export interface ProductResponseDto {
   quantityReserved: number;
   quantityAvailable: number;
   active: boolean;
+  defaultLocationId: number | null;
+  defaultLocationCode: string | null;
+  itemWidthCm: number | null;
+  itemLengthCm: number | null;
+  itemAreaCm2: number | null;
   createdAt: string;
 }

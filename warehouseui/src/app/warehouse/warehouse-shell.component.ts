@@ -21,8 +21,8 @@ import { ErrorToastComponent } from '../core/errors/error-toast.component';
         [rates]="rates"
         [username]="username()"
         [cartCount]="cart.count()"
-        [showCart]="isViewerOnly()"
-        [showAlerts]="!isViewerOnly()"
+        [showCart]="isClientOnly()"
+        [showAlerts]="canViewAlerts()"
         (cartClick)="goToCart()"
         (logout)="logout()"
       />
@@ -48,9 +48,11 @@ export class WarehouseShellComponent implements OnInit, OnDestroy {
   readonly alertCount = signal(0);
   readonly username = signal(this.authSession.username ?? '');
   readonly roles = signal(this.authSession.roles);
-  readonly isViewerOnly = computed(() => this.roles().includes('VIEWER') && !this.roles().some((role) => ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST', 'WAREHOUSE_WORKER'].includes(role)));
+  readonly isClientOnly = computed(() => this.roles().includes('CLIENT') && !this.roles().some((role) => ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST', 'WAREHOUSE_WORKER'].includes(role)));
+  readonly canViewAlerts = computed(() => this.roles().some((role) => this.alertRoles.includes(role)));
   readonly rates = { eur: 4.25, usd: 3.95 };
 
+  private readonly alertRoles = ['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST'];
   private timerId: number | undefined;
 
   ngOnInit(): void {
@@ -80,7 +82,7 @@ export class WarehouseShellComponent implements OnInit, OnDestroy {
   }
 
   private loadAlertCount(): void {
-    if (this.authSession.hasRole('VIEWER') && !this.authSession.hasAnyRole(['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST', 'WAREHOUSE_WORKER'])) {
+    if (!this.authSession.hasAnyRole(this.alertRoles)) {
       this.alertCount.set(0);
       return;
     }
@@ -100,6 +102,7 @@ export class WarehouseShellComponent implements OnInit, OnDestroy {
         this.authSession.syncFromCurrentUser(currentUser);
         this.username.set(currentUser.username);
         this.roles.set(currentUser.roles ?? []);
+        this.loadAlertCount();
       },
       error: () => {
         const fallback = this.authSession.username;

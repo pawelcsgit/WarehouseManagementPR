@@ -6,6 +6,7 @@ import com.project.warehouse.catalog.product.dto.ProductResponse;
 import com.project.warehouse.stock.dto.StockEntryResponse;
 import org.springdoc.core.annotations.ParameterObject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -13,12 +14,14 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.SortDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import com.project.warehouse.shared.security.SecurityExpressions;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/products")
+@Validated
 public class ProductController {
 
     private final ProductService productService;
@@ -41,7 +44,7 @@ public class ProductController {
 
     @GetMapping("/barcode/{barcode}")
     @PreAuthorize(SecurityExpressions.AUTHENTICATED)
-    public ProductResponse getByBarcode(@PathVariable String barcode) {
+    public ProductResponse getByBarcode(@PathVariable @Pattern(regexp = "\\d{13}") String barcode) {
         return productService.getByBarcode(barcode);
     }
 

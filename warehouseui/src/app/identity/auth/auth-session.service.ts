@@ -8,11 +8,9 @@ interface SessionState {
   roles: string[];
 }
 
-const STORAGE_KEY = 'warehouse.auth.session';
-
 @Injectable({ providedIn: 'root' })
 export class AuthSessionService {
-  private readonly sessionSignal = signal<SessionState | null>(this.readSession());
+  private readonly sessionSignal = signal<SessionState | null>(null);
 
   readonly session = this.sessionSignal.asReadonly();
 
@@ -41,7 +39,7 @@ export class AuthSessionService {
   }
 
   homePath(): string {
-    if (this.hasRole('VIEWER') && !this.hasAnyRole(['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST', 'WAREHOUSE_WORKER'])) {
+    if (this.hasRole('CLIENT') && !this.hasAnyRole(['ADMIN', 'WAREHOUSE_MANAGER', 'WAREHOUSE_SPECIALIST', 'WAREHOUSE_WORKER'])) {
       return '/shop';
     }
     if (this.hasRole('WAREHOUSE_SPECIALIST') && !this.hasAnyRole(['ADMIN', 'WAREHOUSE_MANAGER'])) {
@@ -61,7 +59,6 @@ export class AuthSessionService {
     };
 
     this.sessionSignal.set(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   }
 
   syncFromCurrentUser(response: CurrentUserResponseDto): void {
@@ -77,28 +74,9 @@ export class AuthSessionService {
     };
 
     this.sessionSignal.set(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   }
 
   clear(): void {
     this.sessionSignal.set(null);
-    localStorage.removeItem(STORAGE_KEY);
-  }
-
-  private readSession(): SessionState | null {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return null;
-    }
-
-    try {
-      const parsed = JSON.parse(raw) as SessionState;
-      if (!parsed?.token) {
-        return null;
-      }
-      return parsed;
-    } catch {
-      return null;
-    }
   }
 }

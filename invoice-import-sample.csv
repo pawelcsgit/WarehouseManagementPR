@@ -1,3 +1,0 @@
-invoiceNo,orderNo,issueDate,dueDate,sellerName,sellerTaxId,buyerName,buyerTaxId,productName,quantity,unitPriceNet,vatRate
-FV/2026/001,ORD-20260512-001,2026-05-12,2026-05-26,Warehouse Sp. z o.o.,1234567890,Sklep Centrum,9876543210,Mleko 3.2%,10,3.50,23
-FV/2026/001,ORD-20260512-001,2026-05-12,2026-05-26,Warehouse Sp. z o.o.,1234567890,Sklep Centrum,9876543210,Ser zolty,5,12.00,23

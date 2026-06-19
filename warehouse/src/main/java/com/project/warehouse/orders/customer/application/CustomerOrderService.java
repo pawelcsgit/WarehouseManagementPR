@@ -6,6 +6,7 @@ import com.project.warehouse.orders.customer.dto.CustomerOrderResponse;
 import com.project.warehouse.shared.exception.ConflictException;
 import com.project.warehouse.shared.exception.InsufficientStockException;
 import com.project.warehouse.shared.exception.ResourceNotFoundException;
+import com.project.warehouse.shared.idempotency.application.IdempotencyService;
 import com.project.warehouse.orders.customer.mapper.CustomerOrderMapper;
 import com.project.warehouse.tasks.picking.application.PickTaskService;
 import com.project.warehouse.admin.time.application.TimeService;
@@ -50,6 +51,7 @@ public class CustomerOrderService {
     private final StockMovementRepository stockMovementRepository;
     private final PickTaskService pickTaskService;
     private final TimeService timeService;
+    private final IdempotencyService idempotencyService;
 
     public CustomerOrderService(CustomerOrderRepository orderRepository,
                                 CustomerOrderReservationRepository reservationRepository,
@@ -58,7 +60,8 @@ public class CustomerOrderService {
                                 StockEntryRepository stockEntryRepository,
                                 StockMovementRepository stockMovementRepository,
                                 PickTaskService pickTaskService,
-                                TimeService timeService) {
+                                TimeService timeService,
+                                IdempotencyService idempotencyService) {
         this.orderRepository = orderRepository;
         this.reservationRepository = reservationRepository;
         this.statusHistoryRepository = statusHistoryRepository;
@@ -67,10 +70,26 @@ public class CustomerOrderService {
         this.stockMovementRepository = stockMovementRepository;
         this.pickTaskService = pickTaskService;
         this.timeService = timeService;
+        this.idempotencyService = idempotencyService;
     }
 
     @Transactional
     public CustomerOrderResponse create(CreateCustomerOrderRequest request) {
+        return createOrder(request);
+    }
+
+    @Transactional
+    public CustomerOrderResponse create(CreateCustomerOrderRequest request, String idempotencyKey) {
+        return idempotencyService.executeRequired(
+                "CUSTOMER_ORDER_CREATE",
+                idempotencyKey,
+                request,
+                CustomerOrderResponse.class,
+                () -> createOrder(request)
+        );
+    }
+
+    private CustomerOrderResponse createOrder(CreateCustomerOrderRequest request) {
         CustomerOrder order = new CustomerOrder();
         order.setOrderNo(generateOrderNo());
         order.setCustomerName(request.customerName().trim());
@@ -140,6 +159,8 @@ public class CustomerOrderService {
 
         for (CustomerOrderReservation reservation : reservations) {
             StockEntry entry = reservation.getStockEntry();
+            validateIssuableForPickup(order, entry);
+
             int quantity = reservation.getQuantity();
             int current = safe(entry.getQuantityCurrent());
             int reserved = safe(entry.getQuantityReserved());
@@ -204,7 +225,7 @@ public class CustomerOrderService {
             return;
         }
 
-        List<StockEntry> fifoEntries = stockEntryRepository.findFifoEntriesForUpdate(item.getProduct().getId());
+        List<StockEntry> fifoEntries = stockEntryRepository.findFifoEntriesForUpdate(item.getProduct().getId(), timeService.nowDate());
         for (StockEntry entry : fifoEntries) {
             if (toReserve == 0) {
                 break;
@@ -250,6 +271,15 @@ public class CustomerOrderService {
         }
 
         reservationRepository.deleteByOrderId(order.getId());
+    }
+
+    private void validateIssuableForPickup(CustomerOrder order, StockEntry entry) {
+        if (entry.getExpiryDate().isBefore(timeService.nowDate())) {
+            throw new ConflictException("Cannot issue expired stock entry " + entry.getId() + " for order: " + order.getOrderNo());
+        }
+        if (entry.getStatus() != BatchStatus.ACTIVE && entry.getStatus() != BatchStatus.RESERVED) {
+            throw new ConflictException("Cannot issue stock entry with status " + entry.getStatus() + " for order: " + order.getOrderNo());
+        }
     }
 
     private void refreshBatchStatus(StockEntry entry) {

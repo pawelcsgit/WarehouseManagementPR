@@ -37,10 +37,11 @@ public interface StockEntryRepository extends JpaRepository<StockEntry, Long> {
         select se from StockEntry se
         where se.product.id = :productId
           and se.quantityCurrent > coalesce(se.quantityReserved, 0)
+          and se.expiryDate >= :today
           and se.status in (com.project.warehouse.stock.domain.BatchStatus.ACTIVE, com.project.warehouse.stock.domain.BatchStatus.RESERVED)
         order by se.expiryDate asc, se.receivedDate asc, se.id asc
     """)
-    List<StockEntry> findFifoEntriesForUpdate(@Param("productId") Long productId);
+    List<StockEntry> findFifoEntriesForUpdate(@Param("productId") Long productId, @Param("today") LocalDate today);
 
     List<StockEntry> findByProductIdOrderByExpiryDateAscReceivedDateAscIdAsc(Long productId);
 
@@ -96,7 +97,9 @@ public interface StockEntryRepository extends JpaRepository<StockEntry, Long> {
     @Query("""
         select se.location.id as locationId,
                coalesce(sum(coalesce(se.quantityCurrent, 0)), 0) as usedQuantity,
-               coalesce(sum(coalesce(se.quantityReserved, 0)), 0) as reservedQuantity
+               coalesce(sum(coalesce(se.quantityReserved, 0)), 0) as reservedQuantity,
+               coalesce(sum(coalesce(se.quantityCurrent, 0) * coalesce(se.product.itemWidthCm, 0) * coalesce(se.product.itemLengthCm, 0)), 0) as usedAreaCm2,
+               coalesce(sum(coalesce(se.quantityReserved, 0) * coalesce(se.product.itemWidthCm, 0) * coalesce(se.product.itemLengthCm, 0)), 0) as reservedAreaCm2
         from StockEntry se
         where se.location is not null
         group by se.location.id
@@ -118,5 +121,13 @@ public interface StockEntryRepository extends JpaRepository<StockEntry, Long> {
         where se.location.id = :locationId
     """)
     long sumReservedQuantityByLocationId(@Param("locationId") Long locationId);
-}
 
+    @Query("""
+        select coalesce(sum(coalesce(se.quantityCurrent, 0) * coalesce(se.product.itemWidthCm, 0) * coalesce(se.product.itemLengthCm, 0)), 0)
+        from StockEntry se
+        where se.location.id = :locationId
+          and (:excludedEntryId is null or se.id <> :excludedEntryId)
+    """)
+    long sumCurrentAreaByLocationIdExcludingEntry(@Param("locationId") Long locationId,
+                                                  @Param("excludedEntryId") Long excludedEntryId);
+}

@@ -1,9 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { IssueStockByBarcodeRequestDto, IssueStockResponseDto, ProductResponseDto } from '../../models/dto';
 import { ProductApiService, StockApiService } from '../../services/api';
+
+const EAN_13_REGEXP = /^\d{13}$/;
 
 @Component({
   selector: 'app-issue-view',
@@ -12,8 +15,8 @@ import { ProductApiService, StockApiService } from '../../services/api';
   template: `
     <div class="view-block">
       <div class="page-header">
-        <span class="page-title">Wydanie towaru</span>
-        <span class="page-subtitle">// FIFO automatic</span>
+        <span class="page-title">Wydanie towaru - detal </span>
+        <span class="page-subtitle">// Wydanie towaru fifo</span>
       </div>
       <div class="content-pad">
         @if (error()) {
@@ -41,6 +44,9 @@ import { ProductApiService, StockApiService } from '../../services/api';
             <div class="form-group" style="margin-bottom:14px">
               <label>Kod kreskowy</label>
               <input type="text" formControlName="barcode" placeholder="Skanuj kod albo wybierz produkt" />
+              @if (selectedProductBarcode()) {
+                <div class="mono dim" style="margin-top:6px">EAN-13 produktu: {{ selectedProductBarcode() }}</div>
+              }
             </div>
             <div class="form-group" style="margin-bottom:14px">
               <label>Ilosc do wydania</label>
@@ -63,6 +69,7 @@ import { ProductApiService, StockApiService } from '../../services/api';
 })
 export class IssueViewComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly productApi = inject(ProductApiService);
   private readonly stockApi = inject(StockApiService);
 
@@ -70,6 +77,7 @@ export class IssueViewComponent implements OnInit {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly result = signal<IssueStockResponseDto | null>(null);
+  readonly selectedProductBarcode = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
     productId: [''],
@@ -83,6 +91,19 @@ export class IssueViewComponent implements OnInit {
       next: (response) => this.products.set(response.content),
       error: () => this.error.set('Nie udalo sie pobrac listy produktow')
     });
+
+    this.form.controls.productId.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((productId) => this.applySelectedProductBarcode(productId));
+  }
+
+  private applySelectedProductBarcode(productId: string): void {
+    const selectedId = Number(productId);
+    const product = this.products().find((item) => item.id === selectedId);
+    const barcode = product?.barcode ?? '';
+
+    this.selectedProductBarcode.set(barcode || null);
+    this.form.controls.barcode.setValue(barcode, { emitEvent: false });
   }
 
   submit(): void {
@@ -94,8 +115,14 @@ export class IssueViewComponent implements OnInit {
     this.loading.set(true);
 
     const raw = this.form.getRawValue();
-    if (!raw.productId && !raw.barcode) {
+    const barcode = raw.barcode.trim();
+    if (!raw.productId && !barcode) {
       this.error.set('Wybierz produkt albo zeskanuj kod kreskowy');
+      this.loading.set(false);
+      return;
+    }
+    if (barcode && !EAN_13_REGEXP.test(barcode)) {
+      this.error.set('Kod kreskowy musi mieć dokładnie 13 cyfr EAN-13');
       this.loading.set(false);
       return;
     }
@@ -104,9 +131,9 @@ export class IssueViewComponent implements OnInit {
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random()}`;
 
-    const request$ = raw.barcode
+    const request$ = barcode
       ? this.stockApi.issueByBarcode({
-          barcode: raw.barcode,
+          barcode,
           quantity: raw.quantity,
           reason: raw.reason || null
         } satisfies IssueStockByBarcodeRequestDto, idempotencyKey)

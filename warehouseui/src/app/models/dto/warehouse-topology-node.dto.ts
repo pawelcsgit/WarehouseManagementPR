@@ -8,6 +8,10 @@ export interface WarehouseTopologyNodeResponseDto {
   usedQuantity: number;
   reservedQuantity: number;
   availableQuantity: number | null;
+  capacityAreaCm2: number | null;
+  usedAreaCm2: number;
+  reservedAreaCm2: number;
+  availableAreaCm2: number | null;
   occupancyPercent: number | null;
   location: WarehouseLocationResponseDto | null;
   children: WarehouseTopologyNodeResponseDto[];

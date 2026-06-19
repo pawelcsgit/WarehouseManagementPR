@@ -51,13 +51,13 @@ public class AuthService {
 
     @Transactional
     public AuthResult register(RegisterRequest request) {
-        ensureRoleExists("VIEWER");
+        ensureRoleExists("CLIENT");
 
         userService.createUserEntity(
                 request.username(),
                 request.password(),
                 true,
-                Set.of("VIEWER")
+                Set.of("CLIENT")
         );
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(request.username());

@@ -80,7 +80,7 @@ class WarehouseDocumentControllerWebTest {
                 "dostawa",
                 List.of(new CreateWarehouseDocumentItemRequest(
                         null,
-                        "5901",
+                        "5900000000001",
                         null,
                         "B-1",
                         10,
@@ -168,7 +168,7 @@ class WarehouseDocumentControllerWebTest {
                         10L,
                         1L,
                         "Mleko",
-                        "5901",
+                        "5900000000001",
                         null,
                         "B-1",
                         10,

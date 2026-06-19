@@ -48,20 +48,6 @@ public class SupplierService {
         return stockEntryRepository.findBySupplierEntityId(supplierId, pageable).map(StockEntryMapper::toResponse);
     }
 
-    Supplier findOrCreateByName(String name) {
-        String normalized = blankToNull(name);
-        if (normalized == null) {
-            return null;
-        }
-        return supplierRepository.findByNameIgnoreCase(normalized)
-                .orElseGet(() -> {
-                    Supplier supplier = new Supplier();
-                    supplier.setName(normalized);
-                    supplier.setActive(true);
-                    return supplierRepository.save(supplier);
-                });
-    }
-
     private SupplierResponse toResponse(Supplier supplier) {
         return new SupplierResponse(
                 supplier.getId(),

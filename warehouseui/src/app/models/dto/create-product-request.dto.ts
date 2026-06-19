@@ -7,4 +7,7 @@ export interface CreateProductRequestDto {
   barcode: string;
   minStockLevel: number;
   active: boolean;
+  defaultLocationId: number | null;
+  itemWidthCm: number | null;
+  itemLengthCm: number | null;
 }

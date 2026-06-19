@@ -1,23 +1,60 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 
 import { ProductApiService, StockApiService } from '../../services/api';
-import { ProductResponseDto, UnitType } from '../../models/dto';
-import { StockRow } from '../warehouse.models';
+import { ProductResponseDto, StockEntryResponseDto, UnitType } from '../../models/dto';
 import { formatDate, formatPln } from '../warehouse-view-utils';
+
+type StockStatus = 'OK' | 'UWAGA' | 'KRYTYCZNY';
+
+interface StockBatchRow {
+  id: number;
+  batchNo: string;
+  quantityInitial: string;
+  quantityCurrent: string;
+  quantityReserved: string;
+  quantityAvailable: string;
+  expiryDate: string;
+  receivedDate: string;
+  supplier: string;
+  locationCode: string;
+  status: string;
+  purchasePrice: string;
+  valuePln: string;
+  rowStatus: StockStatus;
+}
+
+interface StockDisplayRow {
+  productId: number;
+  product: string;
+  barcode: string;
+  category: string;
+  totalQuantity: string;
+  reservedQuantity: string;
+  availableQuantity: string;
+  batches: number;
+  oldestBatchDate: string;
+  valuePln: string;
+  status: StockStatus;
+  batchRows: StockBatchRow[];
+  searchText: string;
+}
 
 interface StockAggregate {
   productId: number;
   productName: string;
+  barcode: string;
   category: string;
+  unit: UnitType | undefined;
   totalQuantity: number;
   reservedQuantity: number;
   availableQuantity: number;
   batches: number;
   oldestBatchDate: string;
   valuePln: number;
-  status: 'OK' | 'UWAGA' | 'KRYTYCZNY';
+  status: StockStatus;
+  batchRows: StockBatchRow[];
 }
 
 @Component({
@@ -39,7 +76,7 @@ interface StockAggregate {
           <input
             class="stock-search filter-input"
             type="text"
-            placeholder="Szukaj produktu lub kodu..."
+            placeholder="Szukaj produktu, kodu, partii, dostawcy lub lokalizacji..."
             [value]="searchTerm()"
             (input)="onSearch($event)"
           />
@@ -58,15 +95,15 @@ interface StockAggregate {
             <option value="KRYTYCZNY">Krytyczny</option>
           </select>
 
-          <select class="stock-select filter-select" [value]="pageSize()" (change)="onPageSizeChange($event)">
+          <select class="stock-select stock-page-size-select filter-select" [value]="pageSize()" (change)="onPageSizeChange($event)">
             <option [value]="10">10 / strona</option>
             <option [value]="25">25 / strona</option>
             <option [value]="50">50 / strona</option>
           </select>
         </div>
 
-        <div class="table-wrap">
-          <table>
+        <div class="table-wrap stock-table-wrap">
+          <table class="stock-table">
             <thead>
               <tr>
                 <th>Produkt</th>
@@ -81,9 +118,24 @@ interface StockAggregate {
               </tr>
             </thead>
             <tbody>
-              @for (row of pagedRows(); track row.product) {
-                <tr>
-                  <td>{{ row.product }}</td>
+              @for (row of pagedRows(); track row.productId) {
+                <tr class="stock-product-row" [class.row-expanded]="isExpanded(row.productId)">
+                  <td>
+                    <div class="stock-product-cell">
+                      <button
+                        class="stock-expand-btn"
+                        type="button"
+                        [class.expanded]="isExpanded(row.productId)"
+                        [disabled]="row.batches === 0"
+                        title="Pokaż partie produktu"
+                        (click)="toggleExpanded(row.productId); $event.stopPropagation()"
+                      >›</button>
+                      <div class="stock-product-name">
+                        <strong>{{ row.product }}</strong>
+                        <div class="mono dim">{{ row.barcode }}</div>
+                      </div>
+                    </div>
+                  </td>
                   <td class="dim">{{ row.category }}</td>
                   <td class="mono">{{ row.totalQuantity }}</td>
                   <td class="mono">{{ row.reservedQuantity }}</td>
@@ -97,6 +149,51 @@ interface StockAggregate {
                     </span>
                   </td>
                 </tr>
+
+                @if (isExpanded(row.productId)) {
+                  <tr class="stock-batches-row">
+                    <td colspan="9">
+                      <div class="stock-batches-panel">
+                        <div class="stock-batches-header">
+                          <strong>Partie produktu</strong>
+                          <span class="mono dim">{{ row.batches }} partii</span>
+                        </div>
+                        <table class="stock-batches-detail">
+                          <thead>
+                            <tr>
+                              <th>Partia</th>
+                              <th>Na stanie</th>
+                              <th>Zarezerwowane</th>
+                              <th>Dostępne</th>
+                              <th>Ważna do</th>
+                              <th>Przyjęto</th>
+                              <th>Dostawca</th>
+                              <th>Lokalizacja</th>
+                              <th>Status</th>
+                              <th>Wartość</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (batch of row.batchRows; track batch.id) {
+                              <tr>
+                                <td class="mono">{{ batch.batchNo }}</td>
+                                <td class="mono">{{ batch.quantityCurrent }}</td>
+                                <td class="mono">{{ batch.quantityReserved }}</td>
+                                <td class="mono">{{ batch.quantityAvailable }}</td>
+                                <td class="mono" [style.color]="oldestDateColor(batch.rowStatus)">{{ batch.expiryDate }}</td>
+                                <td class="mono dim">{{ batch.receivedDate }}</td>
+                                <td>{{ batch.supplier }}</td>
+                                <td class="mono">{{ batch.locationCode }}</td>
+                                <td><span class="badge" [class.badge-danger]="batch.rowStatus === 'KRYTYCZNY'" [class.badge-warn]="batch.rowStatus === 'UWAGA'" [class.badge-ok]="batch.rowStatus === 'OK'">{{ batch.status }}</span></td>
+                                <td class="mono">{{ batch.valuePln }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
@@ -104,7 +201,7 @@ interface StockAggregate {
         <div class="pager">
           <button class="btn btn-ghost btn-sm" [disabled]="page() === 0" (click)="previousPage()">Poprzednia</button>
           <span class="mono">Strona {{ page() + 1 }} / {{ totalPages() }}</span>
-          <button class="btn btn-ghost btn-sm" [disabled]="page() + 1 >= totalPages()" (click)="nextPage()">Nastepna</button>
+          <button class="btn btn-ghost btn-sm" [disabled]="page() + 1 >= totalPages()" (click)="nextPage()">Następna</button>
         </div>
       </div>
     </div>
@@ -114,13 +211,14 @@ export class StockViewComponent implements OnInit {
   private readonly stockApi = inject(StockApiService);
   private readonly productApi = inject(ProductApiService);
 
-  readonly rows = signal<StockRow[]>([]);
+  readonly rows = signal<StockDisplayRow[]>([]);
   readonly error = signal<string | null>(null);
   readonly totalBatches = signal(0);
+  readonly expandedProductIds = signal<Set<number>>(new Set());
 
   readonly searchTerm = signal('');
   readonly categoryFilter = signal('ALL');
-  readonly statusFilter = signal<'ALL' | 'OK' | 'UWAGA' | 'KRYTYCZNY'>('ALL');
+  readonly statusFilter = signal<'ALL' | StockStatus>('ALL');
   readonly page = signal(0);
   readonly pageSize = signal(10);
 
@@ -133,10 +231,7 @@ export class StockViewComponent implements OnInit {
     const phrase = this.searchTerm().trim().toLowerCase();
 
     return this.rows().filter((row) => {
-      const matchesText = phrase.length === 0
-        || row.product.toLowerCase().includes(phrase)
-        || row.category.toLowerCase().includes(phrase);
-
+      const matchesText = phrase.length === 0 || row.searchText.includes(phrase);
       const matchesCategory = this.categoryFilter() === 'ALL' || row.category === this.categoryFilter();
       const matchesStatus = this.statusFilter() === 'ALL' || row.status === this.statusFilter();
 
@@ -169,7 +264,7 @@ export class StockViewComponent implements OnInit {
 
   onStatusChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
-    this.statusFilter.set(select.value as 'ALL' | 'OK' | 'UWAGA' | 'KRYTYCZNY');
+    this.statusFilter.set(select.value as 'ALL' | StockStatus);
     this.page.set(0);
   }
 
@@ -186,47 +281,66 @@ export class StockViewComponent implements OnInit {
     this.page.update((page) => page + 1);
   }
 
+  toggleExpanded(productId: number): void {
+    this.expandedProductIds.update((current) => {
+      const next = new Set(current);
+      if (next.has(productId)) {
+        next.delete(productId);
+      } else {
+        next.add(productId);
+      }
+      return next;
+    });
+  }
+
+  isExpanded(productId: number): boolean {
+    return this.expandedProductIds().has(productId);
+  }
+
   private load(): void {
     forkJoin({
       entries: this.stockApi.getEntries({ page: 0, size: 1000 }),
       products: this.productApi.getAll({ page: 0, size: 1000 })
     }).subscribe({
       next: ({ entries, products }) => {
-        this.totalBatches.set(entries.totalElements);
-
         const productsById = new Map<number, ProductResponseDto>(
           products.content.map((p) => [p.id, p])
         );
 
+        const activeEntries = entries.content.filter((entry) => this.hasPhysicalOrReservedStock(entry));
+        this.totalBatches.set(activeEntries.length);
+
         const grouped = new Map<number, StockAggregate>();
         const today = new Date();
 
-        for (const entry of entries.content) {
+        for (const entry of activeEntries) {
+          const product = productsById.get(entry.productId);
           const currentQty = entry.quantityCurrent ?? 0;
           const reservedQty = entry.quantityReserved ?? 0;
           const availableQty = entry.quantityAvailable ?? Math.max(0, currentQty - reservedQty);
-          if (currentQty <= 0 && reservedQty <= 0) {
-            continue;
-          }
-
-          const product = productsById.get(entry.productId);
-          const current = grouped.get(entry.productId);
           const expiryDate = entry.expiryDate;
           const category = product?.categoryName ?? '-';
+          const unit = product?.unit;
           const value = currentQty * (entry.purchasePrice ?? 0);
+          const batchStatus = this.resolveStatus(expiryDate, today);
+          const batchRow = this.toBatchRow(entry, unit, value, batchStatus);
 
+          const current = grouped.get(entry.productId);
           if (!current) {
             grouped.set(entry.productId, {
               productId: entry.productId,
               productName: entry.productName,
+              barcode: product?.barcode ?? '-',
               category,
+              unit,
               totalQuantity: currentQty,
               reservedQuantity: reservedQty,
               availableQuantity: availableQty,
               batches: 1,
               oldestBatchDate: expiryDate,
               valuePln: value,
-              status: this.resolveStatus(expiryDate, today)
+              status: batchStatus,
+              batchRows: [batchRow]
             });
             continue;
           }
@@ -236,30 +350,17 @@ export class StockViewComponent implements OnInit {
           current.availableQuantity += availableQty;
           current.batches += 1;
           current.valuePln += value;
+          current.batchRows.push(batchRow);
 
           if (new Date(expiryDate) < new Date(current.oldestBatchDate)) {
             current.oldestBatchDate = expiryDate;
           }
 
-          const status = this.resolveStatus(expiryDate, today);
-          current.status = this.maxSeverity(current.status, status);
+          current.status = this.maxSeverity(current.status, batchStatus);
         }
 
         const mapped = Array.from(grouped.values())
-          .map((item) => {
-            const product = productsById.get(item.productId);
-            return {
-              product: item.productName,
-              category: item.category,
-              totalQuantity: `${item.totalQuantity} ${this.unitLabel(product?.unit)}`,
-              reservedQuantity: `${item.reservedQuantity} ${this.unitLabel(product?.unit)}`,
-              availableQuantity: `${item.availableQuantity} ${this.unitLabel(product?.unit)}`,
-              batches: item.batches,
-              oldestBatchDate: formatDate(item.oldestBatchDate),
-              valuePln: formatPln(item.valuePln),
-              status: item.status
-            } satisfies StockRow;
-          })
+          .map((item) => this.toDisplayRow(item))
           .sort((a, b) => a.product.localeCompare(b.product));
 
         this.rows.set(mapped);
@@ -268,7 +369,57 @@ export class StockViewComponent implements OnInit {
     });
   }
 
-  private resolveStatus(expiryDateRaw: string, today: Date): 'OK' | 'UWAGA' | 'KRYTYCZNY' {
+  private hasPhysicalOrReservedStock(entry: StockEntryResponseDto): boolean {
+    return (entry.quantityCurrent ?? 0) > 0 || (entry.quantityReserved ?? 0) > 0;
+  }
+
+  private toBatchRow(entry: StockEntryResponseDto, unit: UnitType | undefined, value: number, rowStatus: StockStatus): StockBatchRow {
+    return {
+      id: entry.id,
+      batchNo: entry.batchNo ?? '-',
+      quantityInitial: `${entry.quantityInitial ?? 0} ${this.unitLabel(unit)}`,
+      quantityCurrent: `${entry.quantityCurrent ?? 0} ${this.unitLabel(unit)}`,
+      quantityReserved: `${entry.quantityReserved ?? 0} ${this.unitLabel(unit)}`,
+      quantityAvailable: `${entry.quantityAvailable ?? 0} ${this.unitLabel(unit)}`,
+      expiryDate: formatDate(entry.expiryDate),
+      receivedDate: formatDate(entry.receivedDate),
+      supplier: entry.supplierName || entry.supplier || '-',
+      locationCode: entry.locationCode || '-',
+      status: entry.status ?? this.statusLabel(rowStatus),
+      purchasePrice: formatPln(entry.purchasePrice ?? 0),
+      valuePln: formatPln(value),
+      rowStatus
+    };
+  }
+
+  private toDisplayRow(item: StockAggregate): StockDisplayRow {
+    item.batchRows.sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+    const unit = this.unitLabel(item.unit);
+    const searchText = [
+      item.productName,
+      item.barcode,
+      item.category,
+      ...item.batchRows.flatMap((batch) => [batch.batchNo, batch.supplier, batch.locationCode, batch.status])
+    ].join(' ').toLowerCase();
+
+    return {
+      productId: item.productId,
+      product: item.productName,
+      barcode: item.barcode,
+      category: item.category,
+      totalQuantity: `${item.totalQuantity} ${unit}`,
+      reservedQuantity: `${item.reservedQuantity} ${unit}`,
+      availableQuantity: `${item.availableQuantity} ${unit}`,
+      batches: item.batches,
+      oldestBatchDate: formatDate(item.oldestBatchDate),
+      valuePln: formatPln(item.valuePln),
+      status: item.status,
+      batchRows: item.batchRows,
+      searchText
+    };
+  }
+
+  private resolveStatus(expiryDateRaw: string, today: Date): StockStatus {
     const expiry = new Date(expiryDateRaw);
     const millisInDay = 24 * 60 * 60 * 1000;
     const diffDays = Math.floor((expiry.getTime() - today.getTime()) / millisInDay);
@@ -284,11 +435,8 @@ export class StockViewComponent implements OnInit {
     return 'OK';
   }
 
-  private maxSeverity(
-    left: 'OK' | 'UWAGA' | 'KRYTYCZNY',
-    right: 'OK' | 'UWAGA' | 'KRYTYCZNY'
-  ): 'OK' | 'UWAGA' | 'KRYTYCZNY' {
-    const weight: Record<'OK' | 'UWAGA' | 'KRYTYCZNY', number> = {
+  private maxSeverity(left: StockStatus, right: StockStatus): StockStatus {
+    const weight: Record<StockStatus, number> = {
       OK: 1,
       UWAGA: 2,
       KRYTYCZNY: 3
@@ -297,7 +445,7 @@ export class StockViewComponent implements OnInit {
     return weight[left] >= weight[right] ? left : right;
   }
 
-  statusLabel(status: 'OK' | 'UWAGA' | 'KRYTYCZNY'): string {
+  statusLabel(status: StockStatus): string {
     if (status === 'KRYTYCZNY') {
       return 'Krytyczny';
     }
@@ -307,7 +455,7 @@ export class StockViewComponent implements OnInit {
     return 'OK';
   }
 
-  oldestDateColor(status: 'OK' | 'UWAGA' | 'KRYTYCZNY'): string {
+  oldestDateColor(status: StockStatus): string {
     if (status === 'KRYTYCZNY') {
       return 'var(--danger)';
     }

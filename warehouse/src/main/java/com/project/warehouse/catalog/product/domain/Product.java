@@ -1,6 +1,7 @@
 package com.project.warehouse.catalog.product.domain;
 
 import com.project.warehouse.catalog.category.domain.Category;
+import com.project.warehouse.location.domain.WarehouseLocation;
 import com.project.warehouse.shared.audit.AuditableEntity;
 import jakarta.persistence.*;
 
@@ -23,7 +24,7 @@ public class Product extends AuditableEntity {
     @Column(nullable = false, length = 10)
     private UnitType unit;
 
-    @Column(nullable = false, unique = true, length = 64)
+    @Column(nullable = false, unique = true, length = 13, columnDefinition = "varchar(13)")
     private String barcode;
 
     @Column(name = "min_stock_level", nullable = false)
@@ -31,6 +32,16 @@ public class Product extends AuditableEntity {
 
     @Column(nullable = false)
     private Boolean active = true;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "default_location_id")
+    private WarehouseLocation defaultLocation;
+
+    @Column(name = "item_width_cm")
+    private Integer itemWidthCm;
+
+    @Column(name = "item_length_cm")
+    private Integer itemLengthCm;
 
     public Product() {
     }
@@ -63,6 +74,18 @@ public class Product extends AuditableEntity {
         return active;
     }
 
+    public WarehouseLocation getDefaultLocation() {
+        return defaultLocation;
+    }
+
+    public Integer getItemWidthCm() {
+        return itemWidthCm;
+    }
+
+    public Integer getItemLengthCm() {
+        return itemLengthCm;
+    }
+
     public void setId(Long id) {
         this.id = id;
     }
@@ -91,4 +114,15 @@ public class Product extends AuditableEntity {
         this.active = active;
     }
 
+    public void setDefaultLocation(WarehouseLocation defaultLocation) {
+        this.defaultLocation = defaultLocation;
+    }
+
+    public void setItemWidthCm(Integer itemWidthCm) {
+        this.itemWidthCm = itemWidthCm;
+    }
+
+    public void setItemLengthCm(Integer itemLengthCm) {
+        this.itemLengthCm = itemLengthCm;
+    }
 }

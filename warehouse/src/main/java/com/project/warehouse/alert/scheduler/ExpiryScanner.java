@@ -1,15 +1,12 @@
 package com.project.warehouse.alert.scheduler;
 
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Component
 public class ExpiryScanner {
@@ -24,48 +21,29 @@ public class ExpiryScanner {
     @Value("${warehouse.expiry.scan-interval-hours:6}")
     private int scanIntervalHours;
 
-    private ScheduledExecutorService scannerExecutor;
+    private final AtomicBoolean running = new AtomicBoolean(false);
 
     public ExpiryScanner(ExpiryService expiryService) {
         this.expiryService = expiryService;
     }
 
-    @PostConstruct
-    public void start() {
-        scannerExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread thread = new Thread(r, "expiry-scanner");
-            thread.setDaemon(true);
-            return thread;
-        });
-
-        scannerExecutor.scheduleAtFixedRate(this::runScanSafely, 0, Math.max(scanIntervalHours, 1), TimeUnit.HOURS);
-        log.info("ExpiryScanner started (interval={}h, warnDays={})", scanIntervalHours, warnDays);
-    }
-
-    private void runScanSafely() {
-        try {
-            int queued = expiryService.generateExpiryAlerts(warnDays);
-            log.info("ExpiryScanner finished, queued {} alerts", queued);
-        } catch (Exception ex) {
-            log.error("ExpiryScanner failed", ex);
-        }
-    }
-
-    @PreDestroy
-    public void stop() {
-        if (scannerExecutor == null) {
+    @Scheduled(
+            initialDelayString = "${warehouse.expiry.initial-delay-ms:0}",
+            fixedDelayString = "#{${warehouse.expiry.scan-interval-hours:6} * 3600000}"
+    )
+    public void runScanSafely() {
+        if (!running.compareAndSet(false, true)) {
+            log.warn("ExpiryScanner skipped because previous scan is still running");
             return;
         }
-
-        scannerExecutor.shutdown();
         try {
-            if (!scannerExecutor.awaitTermination(10, TimeUnit.SECONDS)) {
-                scannerExecutor.shutdownNow();
-            }
-        } catch (InterruptedException ex) {
-            scannerExecutor.shutdownNow();
-            Thread.currentThread().interrupt();
+            int queued = expiryService.generateExpiryAlerts(warnDays);
+            log.info("ExpiryScanner finished, queued {} alerts (interval={}h, warnDays={})",
+                    queued, scanIntervalHours, warnDays);
+        } catch (Exception ex) {
+            log.error("ExpiryScanner failed", ex);
+        } finally {
+            running.set(false);
         }
-        log.info("ExpiryScanner stopped");
     }
 }

@@ -16,6 +16,8 @@ import com.project.warehouse.shared.exception.InsufficientStockException;
 import com.project.warehouse.stock.domain.BatchStatus;
 import com.project.warehouse.stock.domain.MovementType;
 import com.project.warehouse.stock.application.StockService;
+import com.project.warehouse.stock.application.StockExcelReceiveService;
+import com.project.warehouse.stock.application.StockReceiveTemplateService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -57,6 +59,12 @@ class StockControllerWebTest {
     @MockitoBean
     private StockService stockService;
 
+    @MockitoBean
+    private StockExcelReceiveService stockExcelReceiveService;
+
+    @MockitoBean
+    private StockReceiveTemplateService stockReceiveTemplateService;
+
     @Test
     void receive_shouldValidateInput() throws Exception {
         ReceiveStockRequest invalid = new ReceiveStockRequest(1L, "B-1", 0, LocalDate.now().plusDays(2), LocalDate.now(), "SUP", new BigDecimal("3.50"));
@@ -84,7 +92,7 @@ class StockControllerWebTest {
 
     @Test
     void receiveByBarcode_shouldReturnOk() throws Exception {
-        ReceiveStockByBarcodeRequest request = new ReceiveStockByBarcodeRequest("5901", "B-1", 10, LocalDate.now().plusDays(2), LocalDate.now(), "SUP", new BigDecimal("3.50"));
+        ReceiveStockByBarcodeRequest request = new ReceiveStockByBarcodeRequest("5900000000001", "B-1", 10, LocalDate.now().plusDays(2), LocalDate.now(), "SUP", new BigDecimal("3.50"));
         StockEntryResponse response = new StockEntryResponse(1L, 1L, "Mleko", "B-1", 10, 10, 0, 10, request.expiryDate(), request.receivedDate(), "SUP", null, null, null, null, BatchStatus.ACTIVE, new BigDecimal("3.50"), LocalDateTime.of(2026, 5, 12, 12, 0));
         when(stockService.receiveByBarcode(request)).thenReturn(response);
 
@@ -125,7 +133,7 @@ class StockControllerWebTest {
 
     @Test
     void issueByBarcode_shouldReturnOk() throws Exception {
-        IssueStockByBarcodeRequest request = new IssueStockByBarcodeRequest("5901", 4, "SCAN");
+        IssueStockByBarcodeRequest request = new IssueStockByBarcodeRequest("5900000000001", 4, "SCAN");
         IssueStockResponse response = new IssueStockResponse("op-2", 1L, 4, 4, 6);
         when(stockService.issueByBarcode(request, "barcode-key")).thenReturn(response);
 
@@ -139,7 +147,7 @@ class StockControllerWebTest {
 
     @Test
     void issueByBatch_shouldReturnOk() throws Exception {
-        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5901", "B-1", 4, "SCAN");
+        IssueStockByBatchRequest request = new IssueStockByBatchRequest("5900000000001", "B-1", 4, "SCAN");
         IssueStockResponse response = new IssueStockResponse("op-3", 1L, 4, 4, 6);
         when(stockService.issueByBatch(request, "batch-key")).thenReturn(response);
 
